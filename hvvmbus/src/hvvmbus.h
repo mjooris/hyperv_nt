@@ -138,6 +138,16 @@ typedef struct _VMBUS_DATA {
 } HVVMBUS_DATA, *PHVVMBUS_DATA;
 
 //
+// Core functions.
+//
+
+NTSTATUS
+HvVmbusDispatchCreateClose(
+  IN PDEVICE_OBJECT DeviceObject,
+  IN PIRP Irp
+  );
+
+//
 // Hyper-V hypercall functions.
 //
 
