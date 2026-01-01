@@ -1,0 +1,202 @@
+//
+// hyperv.h
+// Hyper-V interface definitions
+//
+// Copyright © 2026 John Davis. All rights reserved.
+//
+
+#ifndef _HV_HYPERV_
+#define _HV_HYPERV_
+
+#include <ntdef.h>
+
+#pragma pack(push, 1)
+
+//
+// Hypercall MSRs.
+// See https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/hypercall-interface.
+//
+// Guest OS Identity.
+#define HV_MSR_GUEST                  0x40000000
+#define HV_MSR_GUEST_BUILD_MASK       BITRange64(0, 15)
+#define HV_MSR_GUEST_SP_MASK          BITRange64(16, 23)
+#define HV_MSR_GUEST_SP_SHIFT         16
+#define HV_MSR_GUEST_MINOR_MASK       BITRange64(24, 31)
+#define HV_MSR_GUEST_MINOR_SHIFT      24
+#define HV_MSR_GUEST_MAJOR_MASK       BITRange64(32, 39)
+#define HV_MSR_GUEST_MAJOR_SHIFT      32
+#define HV_MSR_GUEST_OSID_MASK        BITRange64(40, 47)
+#define HV_MSR_GUEST_OSID_SHIFT       40
+#define HV_MSR_GUEST_VENID_MASK       BITRange64(48, 62)
+#define HV_MSR_GUEST_VENID_SHIFT      48
+#define HV_MSR_GUEST_OPENSOURCE       BIT63
+// Hypercall Interface.
+#define HV_MSR_HYPERCALL              0x40000001
+#define HV_MSR_HYPERCALL_ENABLE       BIT0
+#define HV_MSR_HYPERCALL_RSVD_MASK    0x0000000000000FFCULL
+#define HV_MSR_HYPERCALL_GPFN_MASK    0xFFFFFFFFFFFFF000ULL
+#define HV_MSR_HYPERCALL_GPFN_SHIFT   12
+
+//
+// SynIC MSRs.
+// See https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/inter-partition-communication.
+//
+// SynIC Control.
+#define HV_MSR_SCONTROL             0x40000080
+#define HV_MSR_SCONTROL_ENABLE      BIT0
+#define HV_MSR_SCONTROL_RSVD_MASK   BITRange64(1, 63)
+// SynIC Version.
+#define HV_MSR_SVERSION             0x40000081
+#define HV_MSR_SVERSION_MASK        BITRange64(0, 31)
+// SynIC Interrupt Event Flags Page.
+#define HV_MSR_SIEFP                0x40000082
+#define HV_MSR_SIEFP_ENABLE         BIT0
+#define HV_MSR_SIEFP_RSVD_MASK      BITRange64(1, 11)
+#define HV_MSR_SIEFP_BASE_MASK      BITRange64(12, 63)
+// SynIC Interrupt Message Page.
+#define HV_MSR_SIMP                 0x40000083
+#define HV_MSR_SIMP_ENABLE          BIT0
+#define HV_MSR_SIMP_RSVD_MASK       BITRange64(1, 11)
+#define HV_MSR_SIMP_BASE_MASK       BITRange64(12, 63)
+// End of Message.
+#define HV_MSR_EOM                  0x40000084
+// Interrupt sources (0 based, 0 to 15).
+#define HV_MSR_SINT                 0x40000090
+#define HV_MSR_SINT_VECTOR_MASK     BITRange64(0, 7)
+#define HV_MSR_SINT_MASKED          BIT16
+#define HV_MSR_SINT_AUTOEOI         BIT17
+#define HV_MSR_SINT_POLLING         BIT18
+#define HV_MSR_SINT_RSVD_MASK       (BITRange64(8, 15) | BITRange64(19, 63))
+
+//
+// Common hypercalls.
+//
+#define HYPERCALL_POST_MESSAGE        0x005C
+#define HYPERCALL_SIGNAL_EVENT        0x005D
+
+#define HYPERCALL_MAX_DATA_SIZE       240
+#define HYPERCALL_RETRY_COUNT         20
+
+//
+// Hypercall statuses.
+//
+typedef USHORT HVSTATUS;
+
+#define HV_STATUS_SUCCESS                                   0x0000
+#define HV_STATUS_INVALID_HYPERCALL_CODE                    0x0002
+#define HV_STATUS_INVALID_HYPERCALL_INPUT                   0x0003
+#define HV_STATUS_INVALID_ALIGNMENT                         0x0004
+#define HV_STATUS_INVALID_PARAMETER                         0x0005
+#define HV_STATUS_ACCESS_DENIED                             0x0006
+#define HV_STATUS_INVALID_PARTITION_STATE                   0x0007
+#define HV_STATUS_OPERATION_DENIED                          0x0008
+#define HV_STATUS_UNKNOWN_PROPERTY                          0x0009
+#define HV_STATUS_PROPERTY_VALUE_OUT_OF_RANGE               0x000A
+#define HV_STATUS_INSUFFICIENT_MEMORY                       0x000B
+#define HV_STATUS_PARTITION_TOO_DEEP                        0x000C
+#define HV_STATUS_INVALID_PARTITION_ID                      0x000D
+#define HV_STATUS_INVALID_VP_INDEX                          0x000E
+#define HV_STATUS_INVALID_PORT_ID                           0x0011
+#define HV_STATUS_INVALID_CONNECTION_ID                     0x0012
+#define HV_STATUS_INSUFFICIENT_BUFFERS                      0x0013
+#define HV_STATUS_NOT_ACKNOWLEDGED                          0x0014
+#define HV_STATUS_ACKNOWLEDGED                              0x0016
+#define HV_STATUS_INVALID_SAVE_RESTORE_STATE                0x0017
+#define HV_STATUS_INVALID_SYNIC_STATE                       0x0018
+#define HV_STATUS_OBJECT_IN_USE                             0x0019
+#define HV_STATUS_INVALID_PROXIMITY_DOMAIN_INFO             0x001A
+#define HV_STATUS_NO_DATA                                   0x001B
+#define HV_STATUS_INACTIVE                                  0x001C
+#define HV_STATUS_NO_RESOURCES                              0x001D
+#define HV_STATUS_FEATURE_UNAVAILABLE                       0x001E
+#define HV_STATUS_PARTIAL_PACKET                            0x001F
+
+// Message types.
+typedef enum {
+  HypercallMessageTypeNone          = 0x0,
+  HypercallMessageTypeChannel       = 0x1,
+  HypercallMessageTypeTimerExpired  = 0x80000010
+} HYPERCALL_POST_MESSAGE_TYPE;
+
+//
+// Hypercall post message parameters.
+// See https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/hypercalls/hvcallpostmessage.
+//
+typedef struct {
+  // Connection ID.
+  ULONG   ConnectionId;
+  // Reserved.
+  ULONG   Reserved;
+  // Message type.
+  ULONG   MessageType;
+  // Size of data payload.
+  ULONG   PayloadSize;
+  // Data payload.
+  UCHAR   Message[HYPERCALL_MAX_DATA_SIZE];
+} HYPERCALL_POST_MESSAGE_PARAMS, *PHYPERCALL_POST_MESSAGE_PARAMS;
+
+//
+// SynIC structures.
+//
+#define HV_SYNIC_INTERRUPT              5
+#define HV_SYNIC_MAX_INTS               16
+#define HV_MESSAGE_TYPE_HYPERVISOR_MASK 0x80000000
+
+typedef enum {
+  HvMessageTypeNone       = 0x00000000,
+  HvMessageTypeChannel    = 0x00000001,
+  HvMessageTimerExpired   = 0x80000010
+} HV_MESSAGE_TYPE;
+
+typedef union {
+  ULONG   U32;
+  struct {
+    ULONG Id : 24;
+    ULONG Reserved : 8;
+  };
+} HV_PORT_ID;
+
+#define HV_MESSAGE_SIZE               256
+
+typedef struct {
+  UCHAR MessagePending : 1;
+  UCHAR Reserved : 7;
+} HV_MESSAGE_FLAGS;
+
+typedef struct {
+  HV_MESSAGE_TYPE   MessageType;
+  UCHAR             PayloadSize;
+  HV_MESSAGE_FLAGS  MessageFlags;
+  USHORT            Reserved;
+
+  union {
+    ULONGLONG       SenderId;
+    HV_PORT_ID      PortId;       
+  };
+
+  CHAR              Data[HYPERCALL_MAX_DATA_SIZE];
+} HV_MESSAGE, *PHV_MESSAGE;
+
+typedef struct {
+  HV_MESSAGE  MessageSlots[HV_SYNIC_MAX_INTS];
+} HV_MESSAGE_PAGE, *PHV_MESSAGE_PAGE;
+
+#define HV_EVENT_FLAGS_COUNT  (256 * 8)
+#define HV_EVENT_FLAGS_SIZE   256
+
+typedef struct {
+  UCHAR Flags[HV_EVENT_FLAGS_SIZE];
+} HV_SYNIC_EVENT_FLAGS, *PHV_SYNIC_EVENT_FLAGS;
+
+typedef struct {
+  // Number of bytes in the GPADL range.
+  ULONG           ByteCount;
+  // Offset of this range into the GPADL.
+  ULONG           ByteOffset;
+  // Array of page numbers encompassing the range.
+  ULARGE_INTEGER  Pfns[];
+} HV_GPADL_RANGE, *PHV_GPADL_RANGE;
+
+#pragma pack(pop)
+
+#endif

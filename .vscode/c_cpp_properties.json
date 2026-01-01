@@ -1,0 +1,23 @@
+{
+    "configurations": [
+        {
+            "name": "NT4",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/ddk/nt4_inc"
+            ],
+            "defines": [
+                "DBG",
+                "DWINNT",
+                "_X86_",
+                "HVVMBUS_EXPORT_API"
+            ],
+            "windowsSdkVersion": "10.0.26100.0",
+            "compilerPath": "cl.exe",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "windows-msvc-x86"
+        }
+    ],
+    "version": 4
+}

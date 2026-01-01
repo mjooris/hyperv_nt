@@ -1,0 +1,6 @@
+ddk/
+build/
+.vs/
+
+*.obj
+*.sys
