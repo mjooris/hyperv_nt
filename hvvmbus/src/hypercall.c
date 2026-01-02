@@ -41,14 +41,14 @@ HvpHypercallInit(
   return STATUS_SUCCESS;
 }
 
-HVSTATUS
+HYPERCALLSTATUS
 HvpHypercallPostMessage(
   IN PHVVMBUS_DATA VmbusData,
   IN PHYSICAL_ADDRESS MessageAddress
   )
 {
-  PVOID     hypercallPage;
-  HVSTATUS  hvStatus;
+  PVOID           hypercallPage;
+  HYPERCALLSTATUS hypercallStatus;
 
   hypercallPage = VmbusData->HypercallPage;
 
@@ -72,23 +72,22 @@ HvpHypercallPostMessage(
 
     call hypercallPage
 
-    mov hvStatus, ax
+    mov hypercallStatus, ax
 
     popa
   }
 
-  HvKdPrint("Post message hypercall status: 0x%X", hvStatus);
-  return hvStatus;
+  return hypercallStatus;
 }
 
-HVSTATUS
+HYPERCALLSTATUS
 HvpHypercallSignalEvent(
   IN PHVVMBUS_DATA VmbusData,
-  IN PHYSICAL_ADDRESS MonitorParamAddress
+  IN ULONG ConnectionId
   )
 {
-  PVOID     hypercallPage;
-  HVSTATUS  hvStatus;
+  PVOID           hypercallPage;
+  HYPERCALLSTATUS hypercallStatus;
 
   hypercallPage = VmbusData->HypercallPage;
 
@@ -96,8 +95,8 @@ HvpHypercallSignalEvent(
   // Perform signal event hypercall.
   //
   // EDX:EAX: Hypercall input value.
-  // EBX:ECX: Input parameters physical address.
-  // EDI:ESI: Output parameters physical address (unused).
+  // EBX:ECX: Input parameter.
+  // EDI:ESI: Output parameter (unused).
   //
   // On return:
   // EDX:EAX: Hypercall result value.
@@ -107,16 +106,15 @@ HvpHypercallSignalEvent(
 
     xor edx, edx
     mov eax, HYPERCALL_SIGNAL_EVENT
-    mov ebx, MonitorParamAddress.HighPart
-    mov ecx, MonitorParamAddress.LowPart
+    xor ebx, ebx
+    mov ecx, ConnectionId
 
     call hypercallPage
 
-    mov hvStatus, ax
+    mov hypercallStatus, ax
 
     popa
   }
 
-  HvKdPrint("Signal event hypercall status: 0x%X", hvStatus);
-  return hvStatus;
+  return hypercallStatus;
 }

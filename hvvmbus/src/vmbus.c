@@ -7,7 +7,7 @@
 
 #include "hvvmbus.h"
 
-static const VMBUS_VER mVmbusVersions[] = {
+static const VMBUS_VERSION mVmbusVersions[] = {
   VMBUS_VERSION_WS2008R2,
   VMBUS_VERSION_WS2008
 };
@@ -35,13 +35,14 @@ static const ULONG mVmbusMessageSizes[VmbusMessageTypeMax] = {
   0, // VmbusMessageTypeModifyChannelResponse
 };
 
-/// @brief DPC that handles pending VMBus management messages.
+/// @brief DPC function handling all pending VMBus management messages.
+///        This function runs at IRQL DISPATCH_LEVEL.
 /// @param Dpc A pointer to the DPC object used to invoke this routine.
 /// @param VmbusData A pointer to the VMBus driver context.
 /// @param SystemArgument1 Not used.
 /// @param SystemArgument2 Not used.
 VOID
-HvpDpcHandleVmbusMessage(
+HvpVmbusMessageDpc(
   IN PKDPC Dpc,
   IN PHVVMBUS_DATA VmbusData,
   IN PVOID SystemArgument1,
@@ -52,7 +53,7 @@ HvpDpcHandleVmbusMessage(
   PVMBUS_MESSAGE  vmbusMessage;
 
   // Get incoming message for VMBus.
-  hvMessage = &VmbusData->SynIcMessagePage->MessageSlots[VMBUS_INTERRUPT_MESSAGE];
+  hvMessage = &VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE];
   if ((hvMessage->MessageType != HvMessageTypeChannel) || (hvMessage->PayloadSize < sizeof (vmbusMessage->Header))) {
     HvKdPrint("Received invalid Hyper-V message type %u: %u bytes", hvMessage->MessageType, hvMessage->PayloadSize);
     HvpSynicEom(VmbusData);
@@ -72,11 +73,11 @@ HvpDpcHandleVmbusMessage(
   HvKdPrint("Received new VMBus message type %u, length: %u bytes", vmbusMessage->Header.MessageType, hvMessage->PayloadSize);
   switch (vmbusMessage->Header.MessageType) {
     case VmbusMessageTypeChannelOffer:
-      HvpDpcVmbusHandleChannelOffer(Dpc, VmbusData, &vmbusMessage->ChannelOffer);
+      HvpVmbusChannelOfferDpc(Dpc, VmbusData, &vmbusMessage->ChannelOffer);
       break;
 
     case VmbusMessageTypeRescindChannelOffer:
-      HvpDpcVmbusHandleRescindChannelOffer(Dpc, VmbusData, &vmbusMessage->RescindChannelOffer);
+      HvpVmbusRescindChannelOfferDpc(Dpc, VmbusData, &vmbusMessage->RescindChannelOffer);
       break;
 
     case VmbusMessageTypeOpenChannelResponse:
@@ -139,9 +140,9 @@ HvpVmbusSendMessageWithSize(
   IN ULONG          VmbusMessageSize
   )
 {
-  BOOLEAN   hvCompleted;
-  HVSTATUS  hvStatus;
-  NTSTATUS  ntStatus;
+  BOOLEAN         hypercallCompleted;
+  HYPERCALLSTATUS hypercallStatus;
+  NTSTATUS        ntStatus;
 
   VmbusData->PostMessage->ConnectionId = 1; // TODO can be dynamic
   VmbusData->PostMessage->MessageType  = HypercallMessageTypeChannel;
@@ -153,35 +154,35 @@ HvpVmbusSendMessageWithSize(
 
   // Multiple hypercalls may fail due to lack of resources on the host
   //   side, just try again if that happens.
-  hvCompleted = FALSE;
+  hypercallCompleted = FALSE;
   for (int i = 0; i < HYPERCALL_RETRY_COUNT; i++) {
-    hvStatus = HvpHypercallPostMessage(VmbusData, VmbusData->PostMessageAddress);
-    switch (hvStatus) {
-      case HV_STATUS_SUCCESS:
+    hypercallStatus = HvpHypercallPostMessage(VmbusData, VmbusData->PostMessageAddress);
+    switch (hypercallStatus) {
+      case HYPERCALL_STATUS_SUCCESS:
         ntStatus = STATUS_SUCCESS;
-        hvCompleted = TRUE;
+        hypercallCompleted = TRUE;
         break;
 
-      case HV_STATUS_INSUFFICIENT_MEMORY:
-      case HV_STATUS_INSUFFICIENT_BUFFERS:
+      case HYPERCALL_STATUS_INSUFFICIENT_MEMORY:
+      case HYPERCALL_STATUS_INSUFFICIENT_BUFFERS:
         ntStatus = STATUS_INSUFFICIENT_RESOURCES;
         break;
 
       default:
         ntStatus = STATUS_IO_DEVICE_ERROR;
-        hvCompleted = TRUE;
+        hypercallCompleted = TRUE;
         break;
     }
 
-    if (hvCompleted) {
+    if (hypercallCompleted) {
       break;
     }
     KeStallExecutionProcessor(10);
   }
 
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Post of VMBus message type %u failed with HV status: 0x%X",
-      VmbusMessage->Header.MessageType, hvStatus);
+    HvKdPrint("Post of VMBus message type %u failed with hypercall status: 0x%X",
+      VmbusMessage->Header.MessageType, hypercallStatus);
   }
 
   return ntStatus;
@@ -190,7 +191,7 @@ HvpVmbusSendMessageWithSize(
 NTSTATUS
 HvpVmbusNegotiateConnection(
   IN PHVVMBUS_DATA VmbusData,
-  IN VMBUS_VER Version
+  IN VMBUS_VERSION Version
   )
 {
   VMBUS_MESSAGE_CONNECT connectMsg;
@@ -229,14 +230,21 @@ HvpVmbusConnect(
   IN OUT PHVVMBUS_DATA VmbusData
   )
 {
-  NTSTATUS ntStatus;
+  VMBUS_VERSION  vmbusVersion2008   = VMBUS_VERSION_WS2008;
+  VMBUS_VERSION  vmbusVersion2008R2 = VMBUS_VERSION_WS2008R2;
+  NTSTATUS       ntStatus;
 
   for (int i = 0; i < ARRAYSIZE(mVmbusVersions); i++) {
-    HvKdPrint("Attempting connection with VMBus version 0x%X", mVmbusVersions[i]);
+    HvKdPrint("Attempting connection with VMBus version %u.%u", mVmbusVersions[i].Major, mVmbusVersions[i].Minor);
     ntStatus = HvpVmbusNegotiateConnection(VmbusData, mVmbusVersions[i]);
     if (NT_SUCCESS(ntStatus)) {
       VmbusData->VmbusVersion = mVmbusVersions[i];
-      HvKdPrint("Connected to VMBus version 0x%X", VmbusData->VmbusVersion);
+
+      VmbusData->UseLegacyEventFlags = (
+        ((VmbusData->VmbusVersion.Major == vmbusVersion2008.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008.Minor)) || 
+        ((VmbusData->VmbusVersion.Major == vmbusVersion2008R2.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008R2.Minor))
+      );
+      HvKdPrint("Connected to VMBus version %u.%u", VmbusData->VmbusVersion.Major, VmbusData->VmbusVersion.Minor);
       break;
     }
 
@@ -268,13 +276,16 @@ HvpVmbusInit(
   VmbusData->VmbusMonitorPage1 = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
   VmbusData->VmbusMonitorPage2 = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
 
+  VmbusData->VmbusRxEventFlags = (PHV_SYNIC_EVENT_FLAGS) VmbusData->VmbusEventFlagsPage;
+  VmbusData->VmbusTxEventFlags = (PHV_SYNIC_EVENT_FLAGS) (((PUCHAR) VmbusData->VmbusEventFlagsPage) + (PAGE_SIZE / 2));
+
   VmbusData->CurrentGpadlId = VMBUS_GPADL_NULL;
 
   // Setup locks.
   KeInitializeSpinLock(&VmbusData->ChannelMapLock);
 
   // Setup DPCs.
-  KeInitializeDpc(&VmbusData->MessageDpc, (PKDEFERRED_ROUTINE) HvpDpcHandleVmbusMessage, VmbusData);
+  KeInitializeDpc(&VmbusData->MessageDpc, (PKDEFERRED_ROUTINE) HvpVmbusMessageDpc, VmbusData);
 
   // Setup various events for synchronous VMBus activities.
   VmbusData->RequestChannelsTimeout.QuadPart = VMBUS_TIMEOUT;
@@ -286,6 +297,9 @@ HvpVmbusInit(
   KeInitializeEvent(&VmbusData->OpenChannelResponseEvent, SynchronizationEvent, FALSE);
   KeInitializeEvent(&VmbusData->CreateGpadlResponseEvent, SynchronizationEvent, FALSE);
   KeInitializeEvent(&VmbusData->ConnectResponseEvent, SynchronizationEvent, FALSE);
+
+  // Clear all channel data.
+  RtlZeroMemory(VmbusData->ChannelMap, sizeof (VmbusData->ChannelMap));
 
   // Initialize the SynIC and enable interrupts.
   ntStatus = HvpSynicInit(VmbusData);

@@ -42,6 +42,9 @@ HvDetectHyperV(
     return STATUS_INVALID_PARAMETER;
   }
 
+  // Get Hyper-V version.
+  __cpuid(regs, CPUID_LEAF_HV_SYSID);
+  HvKdPrint("Hyper-V version: %d.%d.%d [SP%d]", regs[REG_EBX] >> 16, regs[REG_EBX] & 0xFFFF, regs[REG_EAX], regs[REG_ECX]);
   return STATUS_SUCCESS;
 }
 
@@ -54,8 +57,6 @@ HvGetHyperVFeatures(
   int regs[4];
 
   // Get Hyper-V features.
-  __cpuid(regs, CPUID_LEAF_HV_SYSID);
-  HvKdPrint("Hyper-V version: %d.%d.%d [SP%d]", regs[REG_EBX] >> 16, regs[REG_EBX] & 0xFFFF, regs[REG_EAX], regs[REG_ECX]);
   __cpuid(regs, CPUID_LEAF_HV_FEATURE);
   HvKdPrint("Hyper-V features: 0x%X 0x%X 0x%X 0x%X", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
   __cpuid(regs, CPUID_LEAF_HV_RECOMMENDS);

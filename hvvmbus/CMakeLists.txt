@@ -6,6 +6,8 @@ ntddk_add_driver(hvvmbus
   src/util.c
   src/vmbus.c
   src/vmbus_chan.c
+  src/vmbuslib.c
+  src/vmbuslib_priv.c
   )
 
 # Enable exports for other drivers to use

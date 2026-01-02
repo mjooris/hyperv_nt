@@ -71,8 +71,10 @@
 //
 // Common hypercalls.
 //
-#define HYPERCALL_POST_MESSAGE        0x005C
-#define HYPERCALL_SIGNAL_EVENT        0x005D
+// Slow hypercall, memory-based
+#define HYPERCALL_POST_MESSAGE        0x0005C
+// Fast hypercall, register-based
+#define HYPERCALL_SIGNAL_EVENT        0x1005D
 
 #define HYPERCALL_MAX_DATA_SIZE       240
 #define HYPERCALL_RETRY_COUNT         20
@@ -80,36 +82,36 @@
 //
 // Hypercall statuses.
 //
-typedef USHORT HVSTATUS;
+typedef USHORT HYPERCALLSTATUS;
 
-#define HV_STATUS_SUCCESS                                   0x0000
-#define HV_STATUS_INVALID_HYPERCALL_CODE                    0x0002
-#define HV_STATUS_INVALID_HYPERCALL_INPUT                   0x0003
-#define HV_STATUS_INVALID_ALIGNMENT                         0x0004
-#define HV_STATUS_INVALID_PARAMETER                         0x0005
-#define HV_STATUS_ACCESS_DENIED                             0x0006
-#define HV_STATUS_INVALID_PARTITION_STATE                   0x0007
-#define HV_STATUS_OPERATION_DENIED                          0x0008
-#define HV_STATUS_UNKNOWN_PROPERTY                          0x0009
-#define HV_STATUS_PROPERTY_VALUE_OUT_OF_RANGE               0x000A
-#define HV_STATUS_INSUFFICIENT_MEMORY                       0x000B
-#define HV_STATUS_PARTITION_TOO_DEEP                        0x000C
-#define HV_STATUS_INVALID_PARTITION_ID                      0x000D
-#define HV_STATUS_INVALID_VP_INDEX                          0x000E
-#define HV_STATUS_INVALID_PORT_ID                           0x0011
-#define HV_STATUS_INVALID_CONNECTION_ID                     0x0012
-#define HV_STATUS_INSUFFICIENT_BUFFERS                      0x0013
-#define HV_STATUS_NOT_ACKNOWLEDGED                          0x0014
-#define HV_STATUS_ACKNOWLEDGED                              0x0016
-#define HV_STATUS_INVALID_SAVE_RESTORE_STATE                0x0017
-#define HV_STATUS_INVALID_SYNIC_STATE                       0x0018
-#define HV_STATUS_OBJECT_IN_USE                             0x0019
-#define HV_STATUS_INVALID_PROXIMITY_DOMAIN_INFO             0x001A
-#define HV_STATUS_NO_DATA                                   0x001B
-#define HV_STATUS_INACTIVE                                  0x001C
-#define HV_STATUS_NO_RESOURCES                              0x001D
-#define HV_STATUS_FEATURE_UNAVAILABLE                       0x001E
-#define HV_STATUS_PARTIAL_PACKET                            0x001F
+#define HYPERCALL_STATUS_SUCCESS                                  0x0000
+#define HYPERCALL_STATUS_INVALID_HYPERCALL_CODE                   0x0002
+#define HYPERCALL_STATUS_INVALID_HYPERCALL_INPUT                  0x0003
+#define HYPERCALL_STATUS_INVALID_ALIGNMENT                        0x0004
+#define HYPERCALL_STATUS_INVALID_PARAMETER                        0x0005
+#define HYPERCALL_STATUS_ACCESS_DENIED                            0x0006
+#define HYPERCALL_STATUS_INVALID_PARTITION_STATE                  0x0007
+#define HYPERCALL_STATUS_OPERATION_DENIED                         0x0008
+#define HYPERCALL_STATUS_UNKNOWN_PROPERTY                         0x0009
+#define HYPERCALL_STATUS_PROPERTY_VALUE_OUT_OF_RANGE              0x000A
+#define HYPERCALL_STATUS_INSUFFICIENT_MEMORY                      0x000B
+#define HYPERCALL_STATUS_PARTITION_TOO_DEEP                       0x000C
+#define HYPERCALL_STATUS_INVALID_PARTITION_ID                     0x000D
+#define HYPERCALL_STATUS_INVALID_VP_INDEX                         0x000E
+#define HYPERCALL_STATUS_INVALID_PORT_ID                          0x0011
+#define HYPERCALL_STATUS_INVALID_CONNECTION_ID                    0x0012
+#define HYPERCALL_STATUS_INSUFFICIENT_BUFFERS                     0x0013
+#define HYPERCALL_STATUS_NOT_ACKNOWLEDGED                         0x0014
+#define HYPERCALL_STATUS_ACKNOWLEDGED                             0x0016
+#define HYPERCALL_STATUS_INVALID_SAVE_RESTORE_STATE               0x0017
+#define HYPERCALL_STATUS_INVALID_SYNIC_STATE                      0x0018
+#define HYPERCALL_STATUS_OBJECT_IN_USE                            0x0019
+#define HYPERCALL_STATUS_INVALID_PROXIMITY_DOMAIN_INFO            0x001A
+#define HYPERCALL_STATUS_NO_DATA                                  0x001B
+#define HYPERCALL_STATUS_INACTIVE                                 0x001C
+#define HYPERCALL_STATUS_NO_RESOURCES                             0x001D
+#define HYPERCALL_STATUS_FEATURE_UNAVAILABLE                      0x001E
+#define HYPERCALL_STATUS_PARTIAL_PACKET                           0x001F
 
 // Message types.
 typedef enum {
@@ -177,16 +179,31 @@ typedef struct {
   CHAR              Data[HYPERCALL_MAX_DATA_SIZE];
 } HV_MESSAGE, *PHV_MESSAGE;
 
+//
+// SIMP.
+// SynIC Message Page.
+//
 typedef struct {
-  HV_MESSAGE  MessageSlots[HV_SYNIC_MAX_INTS];
-} HV_MESSAGE_PAGE, *PHV_MESSAGE_PAGE;
+  HV_MESSAGE Interrupts[HV_SYNIC_MAX_INTS];
+} HV_SYNIC_MESSAGE_PAGE, *PHV_SYNIC_MESSAGE_PAGE;
 
 #define HV_EVENT_FLAGS_COUNT  (256 * 8)
 #define HV_EVENT_FLAGS_SIZE   256
 
 typedef struct {
-  UCHAR Flags[HV_EVENT_FLAGS_SIZE];
+  union {
+    UCHAR Flags[HV_EVENT_FLAGS_SIZE];
+    ULONG Flags32[HV_EVENT_FLAGS_SIZE / sizeof (ULONG)];
+  };
 } HV_SYNIC_EVENT_FLAGS, *PHV_SYNIC_EVENT_FLAGS;
+
+//
+// SIEFP.
+// SynIC Event Flags Page.
+//
+typedef struct {
+  HV_SYNIC_EVENT_FLAGS Interrupts[HV_SYNIC_MAX_INTS];
+} HV_SYNIC_EVENT_FLAGS_PAGE, *PHV_SYNIC_EVENT_FLAGS_PAGE;
 
 typedef struct {
   // Number of bytes in the GPADL range.
@@ -196,6 +213,18 @@ typedef struct {
   // Array of page numbers encompassing the range.
   ULARGE_INTEGER  Pfns[];
 } HV_GPADL_RANGE, *PHV_GPADL_RANGE;
+
+//
+// Hyper-v HRESULT status codes.
+//
+typedef ULONG HV_RESULT;
+
+#define HV_RESULT_OK                0x00000000
+#define HV_RESULT_FAILURE           0x80004005
+#define HV_RESULT_TIMED_OUT         0x800705B4
+#define HV_RESULT_INVALID_ARGUMENT  0x80070057
+#define HV_RESULT_ALREADY_EXISTS    0x80070050
+#define HV_RESULT_DISK_FULL         0x80070070
 
 #pragma pack(pop)
 

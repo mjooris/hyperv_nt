@@ -19,16 +19,26 @@ extern const PHYSICAL_ADDRESS gMaxDmaAddr;
 // 20 seconds
 #define VMBUS_TIMEOUT       (-(10 * 1000 * 20000))
 
-typedef struct _VMBUS_DATA VMBUS_DATA, *PVMBUS_DATA;
+typedef struct _HVVMBUS_DATA HVVMBUS_DATA, *PHVVMBUS_DATA;
 
 //
 // VMBus channel driver state.
 //
 typedef struct {
   // Parent VMBus data.
-  PVMBUS_DATA     VmbusData;
+  PHVVMBUS_DATA   VmbusData;
   // Device object for channel.
   PDEVICE_OBJECT  DeviceObject;
+
+  // Spin lock.
+  KSPIN_LOCK                SpinLock;
+  // Event DPC.
+  KDPC                      EventDpc;
+  // Event callback.
+  PHVCHANNEL_EVENT_CALLBACK EventCallback;
+  // Event callback contexts.
+  PVOID                     EventCallbackContext1;
+  PVOID                     EventCallbackContext2;
 
   // Channel ID.
   ULONG           ChannelId;
@@ -38,6 +48,10 @@ typedef struct {
   GUID            InstanceId;
   // Channel flags.
   USHORT          Flags;
+  // Signal ID.
+  ULONG           ConnectionSignalId;
+  //
+  BOOLEAN         HasDedicatedInterrupt;
 
   // Channel is currently open.
   BOOLEAN         IsOpen;
@@ -49,19 +63,19 @@ typedef struct {
   // Ring buffer GPADL ID.
   ULONG               RingBufferGpadlId;
   // TX ring buffer pointer.
-  PVMBUS_RING_BUFFER  RingTx;
+  PVMBUS_RING_BUFFER  TxRing;
   // TX ring buffer length.
-  ULONG               RingTxLength;
+  ULONG               TxRingLength;
   // RX ring buffer pointer.
-  PVMBUS_RING_BUFFER  RingRx;
+  PVMBUS_RING_BUFFER  RxRing;
   // RX ring buffer length.
-  ULONG               RingRxLength;
+  ULONG               RxRingLength;
 } HVVMBUS_CHANNEL_DATA, *PHVVMBUS_CHANNEL_DATA;
 
 //
 // VMBus driver state.
 //
-typedef struct _VMBUS_DATA {
+typedef struct _HVVMBUS_DATA {
   // Reference to driver object.
   PDRIVER_OBJECT    DriverObject;
   // Reference to VMBus device object.
@@ -83,13 +97,17 @@ typedef struct _VMBUS_DATA {
   // Save floating point state during an interrupt.
   BOOLEAN           SaveFloatState;
 
-  // Incoming SynIC messages buffer.
-  PHV_MESSAGE_PAGE        SynIcMessagePage;
-  // Incoming SynIC event flags buffer.
-  PHV_SYNIC_EVENT_FLAGS   SynIcEventFlags;
+  // SynIC Message Page.
+  volatile PHV_SYNIC_MESSAGE_PAGE     SynIcMessagePage;
+  // SynIC Event Flags Page.
+  volatile PHV_SYNIC_EVENT_FLAGS_PAGE SynIcEventFlagsPage;
+  BOOLEAN                           UseLegacyEventFlags;
 
   // VMBus event flags.
-  PVOID         VmbusEventFlagsPage;
+  PVOID                 VmbusEventFlagsPage;
+  volatile PHV_SYNIC_EVENT_FLAGS VmbusTxEventFlags;
+  volatile PHV_SYNIC_EVENT_FLAGS VmbusRxEventFlags;
+
   PVOID         VmbusMonitorPage1;
   PVOID         VmbusMonitorPage2;
 
@@ -128,9 +146,9 @@ typedef struct _VMBUS_DATA {
   LARGE_INTEGER                  ConnectResponseTimeout;
 
   // Connected VMBus version.
-  VMBUS_VER VmbusVersion;
+  VMBUS_VERSION VmbusVersion;
   // Current GPADL ID.
-  ULONG     CurrentGpadlId;
+  ULONG         CurrentGpadlId;
 
   PHVVMBUS_CHANNEL_DATA ChannelMap[256];
   // VMBus channel map spinlock.
@@ -156,16 +174,16 @@ HvpHypercallInit(
   IN OUT PHVVMBUS_DATA VmbusData
   );
 
-HVSTATUS
+HYPERCALLSTATUS
 HvpHypercallPostMessage(
   IN PHVVMBUS_DATA VmbusData,
   IN PHYSICAL_ADDRESS MessageAddress
   );
 
-HVSTATUS
+HYPERCALLSTATUS
 HvpHypercallSignalEvent(
   IN PHVVMBUS_DATA VmbusData,
-  IN PHYSICAL_ADDRESS MonitorParamAddress
+  IN ULONG ConnectionId
   );
 
 //
@@ -202,7 +220,7 @@ HvpSetGuestId(
 //
 
 VOID
-HvpDpcHandleVmbusMessage(
+HvpVmbusMessageDpc(
   IN PKDPC Dpc,
   IN PHVVMBUS_DATA VmbusData,
   IN PVOID SystemArgument1,
@@ -230,7 +248,7 @@ HvpVmbusSendMessageWithSize(
 NTSTATUS
 HvpVmbusNegotiateConnection(
   IN PHVVMBUS_DATA VmbusData,
-  IN VMBUS_VER Version
+  IN VMBUS_VERSION Version
   );
 
 NTSTATUS
@@ -247,23 +265,115 @@ HvpVmbusInit(
 // VMBus channel functions.
 //
 
+VOID
+HvpVmbusChannelOfferDpc(
+  IN     PKDPC                        Dpc,
+  IN OUT PHVVMBUS_DATA                VmbusData,
+  IN     PVMBUS_MESSAGE_CHANNEL_OFFER ChannelOfferMsg
+  );
+
+VOID
+HvpVmbusRescindChannelOfferDpc(
+  IN     PKDPC                                Dpc,
+  IN OUT PHVVMBUS_DATA                        VmbusData,
+  IN     PVMBUS_MESSAGE_RESCIND_CHANNEL_OFFER RescindChannelOfferMsg
+  );
+
+VOID
+HvpVmbusChannelEventDpc(
+  IN PKDPC Dpc,
+  IN PHVVMBUS_CHANNEL_DATA VmbusChannelData,
+  IN PVOID SystemArgument1,
+  IN PVOID SystemArgument2
+  );
+
 NTSTATUS
 HvpVmbusRequestChannels(
   IN PHVVMBUS_DATA VmbusData
   );
 
-NTSTATUS
-HvpDpcVmbusHandleChannelOffer(
-  IN     PKDPC Dpc,
-  IN OUT PHVVMBUS_DATA VmbusData,
-  IN     PVMBUS_MESSAGE_CHANNEL_OFFER ChannelOfferMsg
+VOID
+HvpVmbusChannelSignal(
+  IN PHVVMBUS_CHANNEL_DATA VmbusChannelData
   );
 
-NTSTATUS
-HvpDpcVmbusHandleRescindChannelOffer(
-  IN     PKDPC Dpc,
-  IN OUT PHVVMBUS_DATA VmbusData,
-  IN     PVMBUS_MESSAGE_RESCIND_CHANNEL_OFFER RescindChannelOfferMsg
+/// @brief Reads data from a VMBus channel's receive ring buffer.
+/// @param VmbusChannelData A pointer to the VMBus channel driver context.
+/// @param ReadIndex The index into the receive ring buffer to begin reading at.
+/// @param ReadLength The number of bytes to advance the read index that is returned.
+/// @param Buffer The buffer to read into.
+/// @param Length The length of Buffer.
+/// @return The new read index into the receive ring buffer.
+ULONG
+HvpVmbusChannelReadRxRing(
+  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
+  IN  ULONG                 ReadIndex,
+  IN  ULONG                 ReadLength,
+  OUT PVOID                 Buffer,
+  IN  ULONG                 Length
+  );
+
+/// @brief Seeks a VMBus channel's receive ring buffer without reading any data.
+/// @param VmbusChannelData A pointer to the VMBus channel driver context.
+/// @param ReadIndex The index into the receive ring buffer to begin seeking at.
+/// @param ReadLength The number of bytes to advance the read index that is returned.
+/// @return The new read index into the receive ring buffer.
+inline
+ULONG
+HvpVmbusChannelSeekRxRing(
+  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
+  IN  ULONG                 ReadIndex,
+  IN  ULONG                 ReadLength
+  )
+{
+  // Advance the read index, making sure to account for wraparound.
+  return (ReadIndex + ReadLength) % VmbusChannelData->RxRingLength;
+}
+
+/// @brief Writes data to a VMBus channel's transmit ring buffer.
+/// @param VmbusChannelData A pointer to the VMBus channel driver context.
+/// @param WriteIndex The index into the transmit ring buffer to begin writing at.
+/// @param Buffer The buffer to write from.
+/// @param Length The length of Buffer.
+/// @return The new write index into the transmit ring buffer.
+ULONG
+HvpVmbusChannelWriteTxRing(
+  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
+  IN  ULONG                 WriteIndex,
+  IN  PVOID                 Buffer,
+  IN  ULONG                 Length
+  );
+
+/// @brief Zeroes data in a VMBus channel's transmit ring buffer.
+/// @param VmbusChannelData A pointer to the VMBus channel driver context.
+/// @param WriteIndex The index into the transmit ring buffer to begin zeroing at.
+/// @param Length The length to zero.
+/// @return The new write index into the transmit ring buffer.
+ULONG
+HvpVmbusChannelZeroTxRing(
+  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
+  IN  ULONG                 WriteIndex,
+  IN  ULONG                 Length
+  );
+
+//
+// VMBus library internal functions.
+//
+
+/// @brief Returns a pointer to the VMBus driver context.
+/// @param DeviceObject A pointer to the VMBus device object.
+/// @return A pointer to the VMBus driver context.
+PHVVMBUS_DATA
+HvpVmbusGetVmbusData(
+  IN  PDEVICE_OBJECT  DeviceObject
+  );
+
+/// @brief Returns a pointer to the VMBus channel driver context.
+/// @param DeviceObject A pointer to the VMBus channel device object.
+/// @return A pointer to the VMBus channel driver context.
+PHVVMBUS_CHANNEL_DATA
+HvpVmbusChannelGetVmbusChannelData(
+  IN  PDEVICE_OBJECT  DeviceObject
   );
 
 #endif

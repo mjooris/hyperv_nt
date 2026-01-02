@@ -10,6 +10,8 @@
 
 #include <ntdef.h>
 
+#include "hyperv.h"
+
 #pragma pack(push, 1)
 
 //
@@ -23,9 +25,13 @@
 // Maximum possible pages for a single GPADL.
 #define VMBUS_GPADL_MAX_PAGES  8192
 
-// VMBus 32-bit version macro.
-typedef ULONG VMBUS_VER;
-#define VMBUS_VERSION(major, minor)   ((((major) << 16) & 0xFFFF0000) | ((minor) & 0xFFFF))
+//
+// VMBus version structure.
+//
+typedef struct {
+  USHORT Major;
+  USHORT Minor;
+} VMBUS_VERSION, *PVMBUS_VERSION;
 
 //
 // VMBus protocol versions.
@@ -41,16 +47,28 @@ typedef ULONG VMBUS_VER;
 // 5.2  - Windows 10 v1809 and Server 2019
 // 5.3  - Windows Server 2022
 //
-#define VMBUS_VERSION_WS2008        VMBUS_VERSION(0, 13)
-#define VMBUS_VERSION_WS2008R2      VMBUS_VERSION(1, 1)
-#define VMBUS_VERSION_WIN8          VMBUS_VERSION(2, 4)
-#define VMBUS_VERSION_WIN8_1        VMBUS_VERSION(3, 0)
-#define VMBUS_VERSION_WIN10         VMBUS_VERSION(4, 0)
-#define VMBUS_VERSION_WIN10_V4_1    VMBUS_VERSION(4, 1)
-#define VMBUS_VERSION_WIN10_V5      VMBUS_VERSION(5, 0)
-#define VMBUS_VERSION_WIN10_V5_1    VMBUS_VERSION(5, 1)
-#define VMBUS_VERSION_WIN10_V5_2    VMBUS_VERSION(5, 2)
-#define VMBUS_VERSION_WIN10_V5_3    VMBUS_VERSION(5, 3)
+#define VMBUS_VERSION_WS2008        { 0, 13 }
+#define VMBUS_VERSION_WS2008R2      { 1, 1 }
+#define VMBUS_VERSION_WIN8          { 2, 4 }
+#define VMBUS_VERSION_WIN8_1        { 3, 0 }
+#define VMBUS_VERSION_WIN10         { 4, 0 }
+#define VMBUS_VERSION_WIN10_V4_1    { 4, 1 }
+#define VMBUS_VERSION_WIN10_V5      { 5, 0 }
+#define VMBUS_VERSION_WIN10_V5_1    { 5, 1 }
+#define VMBUS_VERSION_WIN10_V5_2    { 5, 2 }
+#define VMBUS_VERSION_WIN10_V5_3    { 5, 3 }
+
+//
+// VMBus device type IDs.
+//
+// Heartbeat (57164f39-9115-4e78-ab55-382f3bd5422d)
+#define VMBUS_ID_ICHEARTBEAT      { 0x57164F39, 0x9115, 0x4E78, { 0xAB, 0x55, 0x38, 0x2F, 0x3b, 0xD5, 0x42, 0x2D } }
+// Guest shutdown (0e0b6031-5213-4934-818b-38d90ced39db)
+#define VMBUS_ID_ICSHUTDOWN       { 0x0E0B6031, 0x5213, 0x4934, { 0x81, 0x8B, 0x38, 0xD9, 0x0C, 0xED, 0x39, 0xDB } }
+// Synthetic keyboard (f912ad6d-2b17-48ea-bd65-f927a61c7684)
+#define VMBUS_ID_KEYBOARD         { 0xF912AD6D, 0x2B17, 0x48EA, { 0xBD, 0x65, 0xF9, 0x27, 0xA6, 0x1C, 0x76, 0x84 } }
+// Synthetic mouse (cfa8b69e-5b4a-4cc0-b98b-8ba1a1f3f95a)
+#define VMBUS_ID_MOUSE            { 0xCFA8B69E, 0x5B4A, 0x4CC0, { 0xB9, 0x8B, 0x8B, 0xA1, 0xA1, 0xF3, 0xF9, 0x5A } }
 
 //
 // VMBus message types.
@@ -195,8 +213,8 @@ typedef struct {
   ULONG ChannelId;
   //
   ULONG OpenId;
-  // Channel open status.
-  ULONG Status;
+  // Channel open result.
+  ULONG Result;
 } VMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE, *PVMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE;
 
 //
@@ -243,11 +261,11 @@ typedef struct {
   VMBUS_MESSAGE_HEADER Header;
 
   // Channel ID.
-  ULONG ChannelId;
+  ULONG     ChannelId;
   // Guest-specified ID identifying this GPADL.
-  ULONG GpadlId;
-  // GPADL creation status.
-  ULONG Status;
+  ULONG     GpadlId;
+  // GPADL creation result.
+  HV_RESULT Result;
 } VMBUS_MESSAGE_CREATE_GPADL_RESPONSE, *PVMBUS_MESSAGE_CREATE_GPADL_RESPONSE;
 
 //
@@ -272,8 +290,8 @@ typedef struct {
   VMBUS_MESSAGE_HEADER Header;
 
   // VMBus version to connect with.
-  VMBUS_VER ProtocolVersion;
-  ULONG     TargetProcessor;
+  VMBUS_VERSION ProtocolVersion;
+  ULONG         TargetProcessor;
 
   PHYSICAL_ADDRESS EventFlagsAddress;
   PHYSICAL_ADDRESS Monitor1Address;
@@ -326,8 +344,10 @@ typedef union {
 // VMBus ring buffer structure.
 //
 typedef struct {
-  // Current write and read indexes in bytes of the ring.
-  // The ring is empty when both are equal.
+  //
+  // Current write and read indexes in bytes from the start of the ring.
+  // When both indexes are equal the ring is empty.
+  //
   volatile ULONG WriteIndex;
   volatile ULONG ReadIndex;
 
@@ -344,7 +364,7 @@ typedef struct {
 
   volatile ULONG PendingSendSize;
 
-  ULONG Reserved[2];
+  ULONG Reserved[12];
 
   union {
     struct {
@@ -364,7 +384,7 @@ typedef struct {
   // For receive rings, this counts the guest signaling the host
   // when this ring changes from full to not full.
   //
-  volatile ULARGE_INTEGER GuestToHostInterruptCount;
+  volatile ULONGLONG GuestToHostInterruptCount;
 
   // Ring buffer data.
   UCHAR Buffer[];
@@ -373,7 +393,7 @@ typedef struct {
 //
 // VMBus packet types.
 //
-typedef USHORT VMBUS_PACKET_TYPE;
+typedef USHORT VMBUS_PACKET_TYPE, *PVMBUS_PACKET_TYPE;
 enum {
   VmbusPacketTypeInvalid                    = 0,
   VmbusPacketTypeSynch                      = 1,
@@ -392,6 +412,12 @@ enum {
   VmbusPacketTypeMax
 };
 
+#define VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED    BIT0
+
+#define VMBUS_PACKET_SIZE_SHIFT   3
+
+#define VMBUS_PACKET_ALIGN(a)           (((a) + (sizeof (ULARGE_INTEGER) - 1)) &~ (sizeof (ULARGE_INTEGER) - 1))
+
 //
 // VMBus packet header.
 //
@@ -405,7 +431,7 @@ typedef struct {
   // Packet flags.
   USHORT            Flags;
   // Transaction ID.
-  ULARGE_INTEGER    TransactionId;
+  ULONGLONG         TransactionId;
 } VMBUS_PACKET_HEADER, *PVMBUS_PACKET_HEADER;
 
 

@@ -9,6 +9,7 @@
 #define _HV_DRV_
 
 #include <ntdef.h>
+#include "vmbus.h"
 
 #define BIT0  (1<<0)
 #define BIT1  (1<<1)
@@ -62,6 +63,56 @@
 #define HvKdPrint(fmt, ...)
 #endif
 
+#define BitTest _bittest
+#define BitTestAndComplement _bittestandcomplement
+#define BitTestAndSet _bittestandset
+#define BitTestAndReset _bittestandreset
+#define InterlockedBitTestAndSet _interlockedbittestandset
+#define InterlockedBitTestAndSetAcquire _interlockedbittestandset
+#define InterlockedBitTestAndSetRelease _interlockedbittestandset
+#define InterlockedBitTestAndSetNoFence _interlockedbittestandset
+#define InterlockedBitTestAndReset _interlockedbittestandreset
+#define InterlockedBitTestAndResetAcquire _interlockedbittestandreset
+#define InterlockedBitTestAndResetRelease _interlockedbittestandreset
+#define InterlockedBitTestAndResetNoFence _interlockedbittestandreset
+
+_Must_inspect_result_
+BOOLEAN
+_bittest (
+    _In_reads_bytes_((Offset/8)+1) LONG const *Base,
+    _In_range_(>=,0) LONG Offset
+    );
+
+BOOLEAN
+_bittestandcomplement (
+    _Inout_updates_bytes_((Offset/8)+1) LONG *Base,
+    _In_range_(>=,0) LONG Offset
+    );
+
+BOOLEAN
+_bittestandset (
+    _Inout_updates_bytes_((Offset/8)+1) LONG *Base,
+    _In_range_(>=,0) LONG Offset
+    );
+
+BOOLEAN
+_bittestandreset (
+    _Inout_updates_bytes_((Offset/8)+1) LONG *Base,
+    _In_range_(>=,0) LONG Offset
+    );
+
+BOOLEAN
+_interlockedbittestandset (
+    _Inout_updates_bytes_((Offset/8)+1) _Interlocked_operand_ LONG volatile *Base,
+    _In_range_(>=,0) LONG Offset
+    );
+
+BOOLEAN
+_interlockedbittestandreset (
+    _Inout_updates_bytes_((Offset/8)+1) _Interlocked_operand_ LONG volatile *Base,
+    _In_range_(>=,0) LONG Offset
+    );
+
 #ifdef HVVMBUS_EXPORT_API
 #define HYPERV_API __declspec(dllexport)
 #else
@@ -72,6 +123,11 @@
 #define HV_VMBUS_CHANNEL_PATH     "\\Device\\hvchan%u"
 #define FILE_DEVICE_HVVMBUS       0x00009F64
 #define FILE_DEVICE_HVCHANNEL     0x00009F68
+
+//
+// VMBus channel event callback.
+//
+typedef void (*PHVCHANNEL_EVENT_CALLBACK)(PVOID Context1, PVOID Context2);
 
 //
 // Hyper-V util functions.
@@ -89,6 +145,93 @@ HYPERV_API
 VOID
 HvGetHyperVFeatures(
   VOID
+  );
+
+//
+// VMBus functions.
+//
+
+HYPERV_API
+NTSTATUS
+HvVmbusGetDeviceObject(
+  OUT PDEVICE_OBJECT *DeviceObject
+  );
+
+HYPERV_API
+NTSTATUS
+HvVmbusGetNextChannelDeviceObject(
+  IN     PDEVICE_OBJECT DeviceObject,
+  IN     GUID ChannelType,
+  IN OUT PULONG ChannelId,
+     OUT PDEVICE_OBJECT *ChannelDeviceObject
+  );
+
+HYPERV_API
+NTSTATUS
+HvVmbusChannelOpen(
+  IN PDEVICE_OBJECT DeviceObject,
+  IN ULONG TxLength,
+  IN ULONG RxLength
+  );
+
+/// @brief Registers a callback function that is invoked when a VMBus channel receives new data.
+/// @param DeviceObject A pointer to the VMBus channel device object.
+/// @param Callback The callback function to invoke.
+/// @param Context1 A context pointer to pass to the callback function.
+/// @param Context2 A context pointer to pass to the callback function.
+/// @return A status code indicating the function result.
+HYPERV_API
+NTSTATUS
+HvVmbusChannelRegisterEventCallback(
+  IN  PDEVICE_OBJECT            DeviceObject,
+  IN  PHVCHANNEL_EVENT_CALLBACK Callback,
+  IN  PVOID                     Context1 OPTIONAL,
+  IN  PVOID                     Context2 OPTIONAL
+  );
+
+/// @brief Gets the next available packet in a VMBus channel's receive buffer.
+/// @param DeviceObject A pointer to the VMBus channel device object.
+/// @param Type A pointer to place the packet type into. This parameter can be NULL.
+/// @param HeaderLength A pointer to place the packet header length into. This parameter can be NULL.
+/// @param DataLength A pointer to place the packet data length into. This parameter can be NULL.
+/// @return A status code indicating the function result.
+HYPERV_API
+NTSTATUS
+HvVmbusChannelGetAvailablePacket(
+  IN  PDEVICE_OBJECT      DeviceObject,
+  OUT PVMBUS_PACKET_TYPE  Type OPTIONAL,
+  OUT PULONG              HeaderLength OPTIONAL,
+  OUT PULONG              DataLength OPTIONAL
+  );
+
+/// @brief Reads the next available packet from a VMBus channel's receive buffer.
+/// @param DeviceObject A pointer to the VMBus channel device object.
+/// @param Header A pointer representing a buffer to read the packet header into. This parameter can be NULL.
+/// @param HeaderLength A pointer to the length of Header. If HeaderLength is larger than the actual header length,
+///                     the actual header length is returned. This parameter can be NULL.
+/// @param Buffer A pointer representing a buffer to read the packet data into.
+/// @param Length A pointer representing the length of Buffer. If Length is larger than the actual data length,
+///               the actual data length is returned.
+/// @return A status code indicating the function result.
+HYPERV_API
+NTSTATUS
+HvVmbusChannelReadPacket(
+  IN      PDEVICE_OBJECT  DeviceObject,
+  IN OUT  PVOID           Header OPTIONAL,
+  IN OUT  PULONG          HeaderLength OPTIONAL,
+  IN OUT  PVOID           Buffer,
+  IN OUT  PULONG          Length
+  );
+
+HYPERV_API
+NTSTATUS
+HvVmbusChannelWritePacket(
+  IN  PDEVICE_OBJECT    DeviceObject,
+  IN  VMBUS_PACKET_TYPE PacketType,
+  IN  BOOLEAN           ResponseRequired,
+  IN  ULONGLONG         TransactionId,
+  IN  PVOID             Buffer,
+  IN  ULONG             Length
   );
 
 // Not defined in NTDDK, but available.

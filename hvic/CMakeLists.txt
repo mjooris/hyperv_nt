@@ -1,5 +1,6 @@
-# Hyper-V VMBus driver.
+# Hyper-V Integration Components driver.
 ntddk_add_driver(hvic
+  src/heartbeat.c
   src/hvic.c
   )
 

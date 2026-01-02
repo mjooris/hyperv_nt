@@ -17,8 +17,31 @@ HvpIsrSynicInterrupt(
   IN PHVVMBUS_DATA VmbusData
   )
 {
+  volatile PHV_SYNIC_EVENT_FLAGS vmbusSynIcEventFlags;
+
+  // Check first bit in SynIC event flags indicating if there are one or more pending channel RX interrupts.
+  vmbusSynIcEventFlags = &VmbusData->SynIcEventFlagsPage->Interrupts[VMBUS_INTERRUPT_MESSAGE];
+  if (VmbusData->UseLegacyEventFlags) {
+    if (InterlockedBitTestAndReset(vmbusSynIcEventFlags->Flags32, 0)) {
+      // Check each VMBus channel for a pending interrupt and invoke DPC.
+      for (ULONG i = 1; i < 256; i++) {
+        if (InterlockedBitTestAndReset(VmbusData->VmbusRxEventFlags->Flags32, i)) {
+          if (VmbusData->ChannelMap[i] != NULL) {
+            KeInsertQueueDpc(&VmbusData->ChannelMap[i]->EventDpc, NULL, NULL);
+          }
+        }
+      }
+    }
+  } else {
+    for (ULONG i = 1; i < 256; i++) {
+      if (InterlockedBitTestAndReset(vmbusSynIcEventFlags->Flags32, i)) { // TODO
+        HvKdPrint("Channel %u interrupt", i);
+      }
+    }
+  }
+
   // Check for a new VMBus message and invoke the DPC if there is.
-  if (VmbusData->SynIcMessagePage->MessageSlots[VMBUS_INTERRUPT_MESSAGE].MessageType != HvMessageTypeNone) {
+  if (VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE].MessageType != HvMessageTypeNone) {
     KeInsertQueueDpc(&VmbusData->MessageDpc, NULL, NULL);
   }
 
@@ -38,12 +61,12 @@ HvpSynicInit(
   VmbusData->SaveFloatState = FALSE;
 
     // Allocate memory for messages and event flags.
-  VmbusData->SynIcMessagePage = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
+  VmbusData->SynIcMessagePage = MmAllocateContiguousMemory(sizeof (HV_SYNIC_MESSAGE_PAGE), gMaxDmaAddr);
   if (VmbusData->SynIcMessagePage == NULL) {
     return STATUS_INSUFFICIENT_RESOURCES;
   }
-  VmbusData->SynIcEventFlags = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
-  if (VmbusData->SynIcEventFlags == NULL) {
+  VmbusData->SynIcEventFlagsPage = MmAllocateContiguousMemory(sizeof (HV_SYNIC_EVENT_FLAGS_PAGE), gMaxDmaAddr);
+  if (VmbusData->SynIcEventFlagsPage == NULL) {
     MmFreeContiguousMemory(VmbusData->SynIcMessagePage);
     VmbusData->SynIcMessagePage = NULL;
     return STATUS_INSUFFICIENT_RESOURCES;
@@ -60,9 +83,9 @@ HvpSynicInit(
   );
   if (VmbusData->InterruptVector == 0) {
     MmFreeContiguousMemory(VmbusData->SynIcMessagePage);
-    MmFreeContiguousMemory(VmbusData->SynIcEventFlags);
+    MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
     VmbusData->SynIcMessagePage = NULL;
-    VmbusData->SynIcEventFlags = NULL;
+    VmbusData->SynIcEventFlagsPage = NULL;
     return STATUS_INVALID_PARAMETER;
   }
 
@@ -89,9 +112,9 @@ HvpSynicInit(
   );
   if (!NT_SUCCESS(ntStatus)) {
     MmFreeContiguousMemory(VmbusData->SynIcMessagePage);
-    MmFreeContiguousMemory(VmbusData->SynIcEventFlags);
+    MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
     VmbusData->SynIcMessagePage = NULL;
-    VmbusData->SynIcEventFlags = NULL;
+    VmbusData->SynIcEventFlagsPage = NULL;
     return ntStatus;
   }
 
@@ -103,8 +126,8 @@ HvpSynicInit(
   msrValue |= (physAddress.QuadPart & HV_MSR_SIMP_BASE_MASK) | HV_MSR_SIMP_ENABLE;
   __writemsr(HV_MSR_SIMP, msrValue);
 
-  physAddress = MmGetPhysicalAddress(VmbusData->SynIcEventFlags);
-  HvKdPrint("SIEFP at %p (physical 0x%X)", VmbusData->SynIcEventFlags, physAddress.LowPart);
+  physAddress = MmGetPhysicalAddress(VmbusData->SynIcEventFlagsPage);
+  HvKdPrint("SIEFP at %p (physical 0x%X)", VmbusData->SynIcEventFlagsPage, physAddress.LowPart);
 
   msrValue = __readmsr(HV_MSR_SIEFP) & HV_MSR_SIEFP_RSVD_MASK;
   msrValue |= (physAddress.QuadPart & HV_MSR_SIEFP_BASE_MASK) | HV_MSR_SIEFP_ENABLE;
@@ -156,9 +179,9 @@ HvpSynicCleanup(
 
   // Free SIMP and SIEFP.
   MmFreeContiguousMemory(VmbusData->SynIcMessagePage);
-  MmFreeContiguousMemory(VmbusData->SynIcEventFlags);
+  MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
   VmbusData->SynIcMessagePage = NULL;
-  VmbusData->SynIcEventFlags = NULL;
+  VmbusData->SynIcEventFlagsPage = NULL;
 }
 
 VOID
@@ -168,8 +191,8 @@ HvpSynicEom(
 {
   // Zero out current message and send EOM if there is a pending one.
   // Hyper-V will not trigger another interrupt until this has been completed.
-  VmbusData->SynIcMessagePage->MessageSlots[VMBUS_INTERRUPT_MESSAGE].MessageType = HvMessageTypeNone;
-  if (VmbusData->SynIcMessagePage->MessageSlots[VMBUS_INTERRUPT_MESSAGE].MessageFlags.MessagePending) {
+  VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE].MessageType = HvMessageTypeNone;
+  if (VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE].MessageFlags.MessagePending) {
     __writemsr(HV_MSR_EOM, 0);
   }
 }
