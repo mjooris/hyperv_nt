@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: CI bootstrap DDK
+        uses: actions/checkout@v6
+        with:
+          repository: Goldfish64/ntddk-ci
+          ssh-key: ${{ secrets.NTDDK_REPO_CI }}
+          path: ddk
+          fetch-depth: 1
+      
+      - name: Build drivers
+        run: |
+          cmake -S . -B build -DCMAKE_GENERATOR_PLATFORM=Win32
+          cmake --build build --verbose
+
+      - name: Upload to Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: Artifacts
+          path: |
+            build/hvvmbus/Debug/hvvmbus.sys
+            build/hvic/Debug/hvic.sys
+            build/hvhid/Debug/hvhid.sys
