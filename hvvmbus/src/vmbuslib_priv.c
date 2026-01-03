@@ -17,14 +17,3 @@ HvpVmbusGetVmbusData(
   }
   return (PHVVMBUS_DATA) DeviceObject->DeviceExtension;
 }
-
-PHVVMBUS_CHANNEL_DATA
-HvpVmbusChannelGetVmbusChannelData(
-  IN  PDEVICE_OBJECT  DeviceObject
-  )
-{
-  if (DeviceObject->DeviceType != FILE_DEVICE_HVCHANNEL) {
-    return NULL;
-  }
-  return (PHVVMBUS_CHANNEL_DATA) DeviceObject->DeviceExtension;
-}

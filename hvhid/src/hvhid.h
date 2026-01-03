@@ -28,8 +28,8 @@ typedef struct {
   PDEVICE_OBJECT  DeviceObject;
   // Pointer to parent VMBus device object.
   PDEVICE_OBJECT  VmbusDeviceObject;
-  // Pointer to parent VMBus channel device object.
-  PDEVICE_OBJECT  VmbusChannelDeviceObject;
+  // Pointer to VMBus channel data
+  PHVCHANNEL_DATA ChannelData;
 
   // Packet buffer.
   PVOID           PacketBuffer;
@@ -61,12 +61,12 @@ typedef struct {
 } HV_HID_DATA, *PHV_HID_DATA;
 
 /// @brief Callback function invoked when new mouse packets get received.
+/// @param ChannelData A pointer to the VMBus channel data.
 /// @param HidData A pointer to the HID driver state.
-/// @param Context2 Not used.
 VOID
-HvpHidEventCallback(
-  IN  PHV_HID_DATA  HidData,
-  IN  PVOID         Context2
+HvpHidChannelCallback(
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN PHV_HID_DATA     HidData
   );
 
 /// @brief Connects to the Hyper-V HID mouse service
@@ -74,7 +74,7 @@ HvpHidEventCallback(
 /// @return A status code indicating the function result.
 NTSTATUS
 HvpHidConnect(
-  IN OUT  PHV_HID_DATA  HidData
+  IN OUT PHV_HID_DATA HidData
   );
 
 /// @brief Initializes the Hyper-V HID mouse driver.
@@ -83,8 +83,8 @@ HvpHidConnect(
 /// @return A status code indicating the function result.
 NTSTATUS
 HvpHidInitialize(
-  IN OUT  PHV_HID_DATA  HidData,
-  IN      PUNICODE_STRING RegistryPath
+  IN OUT PHV_HID_DATA     HidData,
+  IN     PUNICODE_STRING  RegistryPath
   );
 
 /// @brief Dispatch function for create/close requests.
@@ -94,7 +94,7 @@ HvpHidInitialize(
 NTSTATUS
 HvHidDispatchCreateClose(
   IN PDEVICE_OBJECT DeviceObject,
-  IN PIRP Irp
+  IN PIRP           Irp
   );
 
 /// @brief Dispatch function for internal device control requests.
@@ -103,8 +103,8 @@ HvHidDispatchCreateClose(
 /// @return A status code indicating the function result.
 NTSTATUS
 HvHidDispatchInternalDeviceControl(
-  IN  PDEVICE_OBJECT  DeviceObject,
-  IN  PIRP            Irp
+  IN PDEVICE_OBJECT DeviceObject,
+  IN PIRP           Irp
   );
 
 /// @brief Hyper-V HID mouse driver entry point.
@@ -113,8 +113,8 @@ HvHidDispatchInternalDeviceControl(
 /// @return STATUS_SUCCESS if the driver was successfully initialized.
 NTSTATUS
 DriverEntry(
-  IN  PDRIVER_OBJECT  DriverObject,
-  IN  PUNICODE_STRING RegistryPath
+  IN PDRIVER_OBJECT   DriverObject,
+  IN PUNICODE_STRING  RegistryPath
   );
 
 #endif

@@ -125,9 +125,14 @@ _interlockedbittestandreset (
 #define FILE_DEVICE_HVCHANNEL     0x00009F68
 
 //
+// VMBus channel data.
+//
+typedef struct _HVCHANNEL_DATA HVCHANNEL_DATA, *PHVCHANNEL_DATA;
+
+//
 // VMBus channel event callback.
 //
-typedef void (*PHVCHANNEL_EVENT_CALLBACK)(PVOID Context1, PVOID Context2);
+typedef void (*PHVCHANNEL_CALLBACK)(PHVCHANNEL_DATA ChannelData, PVOID Context);
 
 //
 // Hyper-V util functions.
@@ -151,46 +156,42 @@ HvGetHyperVFeatures(
 // VMBus functions.
 //
 
+/// @brief Gets the VMBus device object.
+/// @param DeviceObject A pointer to place the device object pointer.
+/// @return A status code indicating the function result.
 HYPERV_API
 NTSTATUS
 HvVmbusGetDeviceObject(
-  OUT PDEVICE_OBJECT *DeviceObject
+  OUT PDEVICE_OBJECT *VmbusDeviceObject
   );
 
+/// @brief Gets the VMBus channel data for the channel that matches the requested type.
+/// @param VmbusDeviceObject A pointer to the VMBus device object.
+/// @param ChannelType The channel type GUID to search for.
+/// @param ChannelId A pointer to the current channel ID.
+/// @param ChannelData A pointer to place the channel data pointer.
+/// @return A status code indicating the function result.
 HYPERV_API
 NTSTATUS
-HvVmbusGetNextChannelDeviceObject(
-  IN     PDEVICE_OBJECT DeviceObject,
-  IN     GUID ChannelType,
-  IN OUT PULONG ChannelId,
-     OUT PDEVICE_OBJECT *ChannelDeviceObject
+HvVmbusGetNextChannelData(
+  IN     PDEVICE_OBJECT   VmbusDeviceObject,
+  IN     GUID             ChannelType,
+  IN OUT PULONG           ChannelId,
+     OUT PHVCHANNEL_DATA  *ChannelData
   );
 
 HYPERV_API
 NTSTATUS
 HvVmbusChannelOpen(
-  IN PDEVICE_OBJECT DeviceObject,
-  IN ULONG TxLength,
-  IN ULONG RxLength
-  );
-
-/// @brief Registers a callback function that is invoked when a VMBus channel receives new data.
-/// @param DeviceObject A pointer to the VMBus channel device object.
-/// @param Callback The callback function to invoke.
-/// @param Context1 A context pointer to pass to the callback function.
-/// @param Context2 A context pointer to pass to the callback function.
-/// @return A status code indicating the function result.
-HYPERV_API
-NTSTATUS
-HvVmbusChannelRegisterEventCallback(
-  IN  PDEVICE_OBJECT            DeviceObject,
-  IN  PHVCHANNEL_EVENT_CALLBACK Callback,
-  IN  PVOID                     Context1 OPTIONAL,
-  IN  PVOID                     Context2 OPTIONAL
+  IN OUT PHVCHANNEL_DATA      ChannelData,
+  IN     ULONG                TxRingLength,
+  IN     ULONG                RxRingLength,
+  IN     PHVCHANNEL_CALLBACK  Callback OPTIONAL,
+  IN     PVOID                CallbackContext OPTIONAL
   );
 
 /// @brief Gets the next available packet in a VMBus channel's receive buffer.
-/// @param DeviceObject A pointer to the VMBus channel device object.
+/// @param ChannelData A pointer to the VMBus channel data.
 /// @param Type A pointer to place the packet type into. This parameter can be NULL.
 /// @param HeaderLength A pointer to place the packet header length into. This parameter can be NULL.
 /// @param DataLength A pointer to place the packet data length into. This parameter can be NULL.
@@ -198,14 +199,14 @@ HvVmbusChannelRegisterEventCallback(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelGetAvailablePacket(
-  IN  PDEVICE_OBJECT      DeviceObject,
+  IN  PHVCHANNEL_DATA     ChannelData,
   OUT PVMBUS_PACKET_TYPE  Type OPTIONAL,
   OUT PULONG              HeaderLength OPTIONAL,
   OUT PULONG              DataLength OPTIONAL
   );
 
 /// @brief Reads the next available packet from a VMBus channel's receive buffer.
-/// @param DeviceObject A pointer to the VMBus channel device object.
+/// @param ChannelData A pointer to the VMBus channel data.
 /// @param Header A pointer representing a buffer to read the packet header into. This parameter can be NULL.
 /// @param HeaderLength A pointer to the length of Header. If HeaderLength is larger than the actual header length,
 ///                     the actual header length is returned. This parameter can be NULL.
@@ -216,22 +217,22 @@ HvVmbusChannelGetAvailablePacket(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelReadPacket(
-  IN      PDEVICE_OBJECT  DeviceObject,
-  IN OUT  PVOID           Header OPTIONAL,
-  IN OUT  PULONG          HeaderLength OPTIONAL,
-  IN OUT  PVOID           Buffer,
-  IN OUT  PULONG          Length
+  IN     PHVCHANNEL_DATA  ChannelData,
+  IN OUT PVOID            Header OPTIONAL,
+  IN OUT PULONG           HeaderLength OPTIONAL,
+  IN OUT PVOID            Buffer,
+  IN OUT PULONG           Length
   );
 
 HYPERV_API
 NTSTATUS
 HvVmbusChannelWritePacket(
-  IN  PDEVICE_OBJECT    DeviceObject,
-  IN  VMBUS_PACKET_TYPE PacketType,
-  IN  BOOLEAN           ResponseRequired,
-  IN  ULONGLONG         TransactionId,
-  IN  PVOID             Buffer,
-  IN  ULONG             Length
+  IN PHVCHANNEL_DATA    ChannelData,
+  IN VMBUS_PACKET_TYPE  PacketType,
+  IN BOOLEAN            ResponseRequired,
+  IN ULONGLONG          TransactionId,
+  IN PVOID              Buffer,
+  IN ULONG              Length
   );
 
 // Not defined in NTDDK, but available.

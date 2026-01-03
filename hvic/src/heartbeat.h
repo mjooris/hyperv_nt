@@ -18,8 +18,8 @@ typedef struct {
   PDEVICE_OBJECT  DeviceObject;
   // Pointer to parent VMBus device object.
   PDEVICE_OBJECT  VmbusDeviceObject;
-  // Pointer to parent VMBus channel device object.
-  PDEVICE_OBJECT  VmbusChannelDeviceObject;
+  // Pointer to VMBus channel data.
+  PHVCHANNEL_DATA ChannelData;
 
   // Packet buffer.
   PVOID           PacketBuffer;
@@ -30,13 +30,13 @@ typedef struct {
   VMBUS_VERSION   MessageVersion;
 } HV_HEARTBEAT_DATA, *PHV_HEARTBEAT_DATA;
 
-/// @brief Hyper-V heartbeat event callback.
-/// @param ChannelDeviceObject A pointer to the heartbeat driver context.
-/// @param Context2 Not used.
+/// @brief Callback function invoked when new heartbeat packets get received.
+/// @param ChannelData A pointer to the VMBus channel data.
+/// @param HidData A pointer to the heartbeat driver state.
 VOID
-HvpHeartbeatEventCallback(
-  IN  PHV_HEARTBEAT_DATA  HeartbeatData,
-  IN  PVOID               Context2
+HvpHeartbeatChannelCallback(
+  IN PHVCHANNEL_DATA    ChannelData,
+  IN PHV_HEARTBEAT_DATA HeartbeatData
   );
 
 /// @brief Initializes the Hyper-V heartbeat driver.
@@ -46,9 +46,9 @@ HvpHeartbeatEventCallback(
 /// @return A status code indicating the function result.
 NTSTATUS
 HvpHeartbeatInitialize(
-  IN  PDRIVER_OBJECT  DriverObject,
-  IN  PUNICODE_STRING RegistryPath,
-  IN  PDEVICE_OBJECT  VmbusDeviceObject
+  IN PDRIVER_OBJECT   DriverObject,
+  IN PUNICODE_STRING  RegistryPath,
+  IN PDEVICE_OBJECT   VmbusDeviceObject
   );
 
 #endif

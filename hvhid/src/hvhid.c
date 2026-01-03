@@ -8,9 +8,9 @@
 #include "hvhid.h"
 
 VOID
-HvpHidEventCallback(
-  IN  PHV_HID_DATA  HidData,
-  IN  PVOID         Context2
+HvpHidChannelCallback(
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN PHV_HID_DATA     HidData
   )
 {
   PHV_HID_PIPE_IN_MESSAGE   pipeMessage;
@@ -31,7 +31,7 @@ HvpHidEventCallback(
   //
   // Handle pending packets.
   //
-  while (NT_SUCCESS(HvVmbusChannelGetAvailablePacket(HidData->VmbusChannelDeviceObject, NULL, NULL, NULL))) {
+  while (NT_SUCCESS(HvVmbusChannelGetAvailablePacket(ChannelData, NULL, NULL, NULL))) {
     //
     // Read the packet.
     //
@@ -39,7 +39,7 @@ HvpHidEventCallback(
 
     pipeMessageLength = HidData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
-      HidData->VmbusChannelDeviceObject,
+      ChannelData,
       NULL,
       NULL,
       pipeMessage,
@@ -136,7 +136,7 @@ HvpHidEventCallback(
 
 NTSTATUS
 HvpHidConnect(
-  IN OUT  PHV_HID_DATA  HidData
+  IN OUT PHV_HID_DATA HidData
   )
 {
   HV_HID_PIPE_OUT_MESSAGE pipeMessage;
@@ -144,20 +144,14 @@ HvpHidConnect(
 
   HV_HID_VERSION mouseVersion = HV_HID_VERSION_V2_0;
 
-  // Register the event callback.
-  ntStatus = HvVmbusChannelRegisterEventCallback(
-    HidData->VmbusChannelDeviceObject,
-    (PHVCHANNEL_EVENT_CALLBACK) HvpHidEventCallback,
-    HidData,
-    NULL
-  );
-  if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to register channel callback (0x%X)", ntStatus);
-    return ntStatus;
-  }
-
   // Open the channel.
-  ntStatus = HvVmbusChannelOpen(HidData->VmbusChannelDeviceObject, HV_HID_RING_SIZE, HV_HID_RING_SIZE);
+  ntStatus = HvVmbusChannelOpen(
+    HidData->ChannelData,
+    HV_HID_RING_SIZE,
+    HV_HID_RING_SIZE,
+    (PHVCHANNEL_CALLBACK) HvpHidChannelCallback,
+    HidData
+  );
   if (!NT_SUCCESS(ntStatus)) {
     HvKdPrint("Failed to open channel (0x%X)", ntStatus);
     return ntStatus;
@@ -173,7 +167,7 @@ HvpHidConnect(
   HidData->InitialDeviceInfo = NULL;
   
   ntStatus = HvVmbusChannelWritePacket(
-    HidData->VmbusChannelDeviceObject,
+    HidData->ChannelData,
     VmbusPacketTypeDataInband,
     TRUE,
     HV_HID_PROTO_REQUEST_TRANS_ID,
@@ -226,7 +220,7 @@ HvpHidConnect(
   pipeMessage.Header.Length     = pipeMessage.PipeHeader.Length - sizeof (pipeMessage.Header);
   
   ntStatus = HvVmbusChannelWritePacket(
-    HidData->VmbusChannelDeviceObject,
+    HidData->ChannelData,
     VmbusPacketTypeDataInband,
     TRUE,
     HV_HID_PROTO_REQUEST_TRANS_ID,
@@ -249,8 +243,8 @@ HvpHidConnect(
 
 NTSTATUS
 HvpHidInitialize(
-  IN OUT  PHV_HID_DATA    HidData,
-  IN      PUNICODE_STRING RegistryPath
+  IN OUT PHV_HID_DATA     HidData,
+  IN     PUNICODE_STRING  RegistryPath
   )
 {
   UNICODE_STRING    deviceName;
@@ -360,8 +354,8 @@ HvpHidInitialize(
 
 NTSTATUS
 HvHidDispatchCreateClose(
-  IN  PDEVICE_OBJECT  DeviceObject,
-  IN  PIRP            Irp
+  IN PDEVICE_OBJECT DeviceObject,
+  IN PIRP           Irp
   )
 {
   // Complete request right away.
@@ -374,8 +368,8 @@ HvHidDispatchCreateClose(
 
 NTSTATUS
 HvHidDispatchInternalDeviceControl(
-  IN  PDEVICE_OBJECT  DeviceObject,
-  IN  PIRP            Irp
+  IN PDEVICE_OBJECT DeviceObject,
+  IN PIRP           Irp
   )
 {
   PHV_HID_DATA        hidData;
@@ -463,8 +457,8 @@ HvHidDispatchInternalDeviceControl(
 
 NTSTATUS
 DriverEntry(
-  IN  PDRIVER_OBJECT  DriverObject,
-  IN  PUNICODE_STRING RegistryPath
+  IN PDRIVER_OBJECT   DriverObject,
+  IN PUNICODE_STRING  RegistryPath
   )
 {
   PDEVICE_OBJECT  vmbusDeviceObject;
@@ -490,27 +484,26 @@ DriverEntry(
     return ntStatus;
   }
 
-  // Locate HID device object.
-  channelId = 0;
-  ntStatus = HvVmbusGetNextChannelDeviceObject(
-    vmbusDeviceObject,
-    vmbusMouseId,
-    &channelId,
-    &vmbusChannelDeviceObject
-  );
-  if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to get HID VMBus channel device object (0x%X)", ntStatus);
-    return ntStatus;
-  }
-
   // Create HID data.
   hidData = ExAllocatePool(NonPagedPool, sizeof (HV_HID_DATA));
   if (hidData == NULL) {
     return STATUS_INSUFFICIENT_RESOURCES;
   }
-  hidData->DriverObject             = DriverObject;
-  hidData->VmbusDeviceObject        = vmbusDeviceObject;
-  hidData->VmbusChannelDeviceObject = vmbusChannelDeviceObject;
+  hidData->DriverObject       = DriverObject;
+  hidData->VmbusDeviceObject  = vmbusDeviceObject;
+
+  // Locate HID device object.
+  channelId = 0;
+  ntStatus = HvVmbusGetNextChannelData(
+    vmbusDeviceObject,
+    vmbusMouseId,
+    &channelId,
+    &hidData->ChannelData
+  );
+  if (!NT_SUCCESS(ntStatus)) {
+    HvKdPrint("Failed to get HID VMBus channel device object (0x%X)", ntStatus);
+    return ntStatus;
+  }
 
   hidData->MouseEnableCount = 0;
   RtlZeroMemory(&hidData->MouseClassConnection, sizeof (hidData->MouseClassConnection));

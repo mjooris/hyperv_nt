@@ -13,9 +13,9 @@ static VMBUS_VERSION mHvIcHeartbeatVersions[] = {
 };
 
 VOID
-HvpHeartbeatEventCallback(
-  IN  PHV_HEARTBEAT_DATA  HeartbeatData,
-  IN  PVOID               Context2
+HvpHeartbeatChannelCallback(
+  IN PHVCHANNEL_DATA    ChannelData,
+  IN PHV_HEARTBEAT_DATA HeartbeatData
   )
 {
   VMBUS_PACKET_HEADER       pktHeader;
@@ -27,7 +27,7 @@ HvpHeartbeatEventCallback(
   //
   // Handle pending packets.
   //
-  while (NT_SUCCESS(HvVmbusChannelGetAvailablePacket(HeartbeatData->VmbusChannelDeviceObject, NULL, NULL, NULL))) {
+  while (NT_SUCCESS(HvVmbusChannelGetAvailablePacket(ChannelData, NULL, NULL, NULL))) {
     //
     // Read the packet.
     //
@@ -35,7 +35,7 @@ HvpHeartbeatEventCallback(
     heartbeatMsg = (PHV_IC_MESSAGE_HEARTBEAT) HeartbeatData->PacketBuffer;
     heartbeatMsgLength = HeartbeatData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
-      HeartbeatData->VmbusChannelDeviceObject,
+      ChannelData,
       &pktHeader,
       &pktHeaderLength,
       heartbeatMsg,
@@ -72,7 +72,14 @@ HvpHeartbeatEventCallback(
     }
 
     heartbeatMsg->Header.Flags = HV_IC_FLAG_TRANSACTION | HV_IC_FLAG_RESPONSE;
-    HvVmbusChannelWritePacket(HeartbeatData->VmbusChannelDeviceObject, VmbusPacketTypeDataInband, FALSE, 0, &heartbeatMsg->Negotiate, heartbeatMsgLength);
+    ntStatus = HvVmbusChannelWritePacket(
+      ChannelData,
+      VmbusPacketTypeDataInband,
+      FALSE,
+      0,
+      &heartbeatMsg->Negotiate,
+      heartbeatMsgLength
+    );
   }
 }
 
@@ -83,7 +90,7 @@ HvpHeartbeatInitialize(
   IN  PDEVICE_OBJECT  VmbusDeviceObject
   )
 {
-  PDEVICE_OBJECT      vmbusChannelDeviceObject;
+  PHVCHANNEL_DATA     channelData;
   ULONG               channelId;
   PHV_HEARTBEAT_DATA  heartbeatData;
   NTSTATUS            ntStatus;
@@ -92,11 +99,11 @@ HvpHeartbeatInitialize(
 
   // Locate heartbeat device object.
   channelId = 0;
-  ntStatus = HvVmbusGetNextChannelDeviceObject(
+  ntStatus = HvVmbusGetNextChannelData(
     VmbusDeviceObject,
     vmbusHeartbeatId,
     &channelId,
-    &vmbusChannelDeviceObject
+    &channelData
   );
   if (!NT_SUCCESS(ntStatus)) {
     HvKdPrint("Failed to get channel VMBus device object (0x%X)", ntStatus);
@@ -123,9 +130,9 @@ HvpHeartbeatInitialize(
     return ntStatus;
   }
 
-  heartbeatData->DeviceObject->DeviceExtension = heartbeatData;
-  heartbeatData->VmbusDeviceObject        = VmbusDeviceObject;
-  heartbeatData->VmbusChannelDeviceObject = vmbusChannelDeviceObject;
+  heartbeatData->DeviceObject->DeviceExtension  = heartbeatData;
+  heartbeatData->VmbusDeviceObject              = VmbusDeviceObject;
+  heartbeatData->ChannelData                    = channelData;
 
   heartbeatData->PacketBufferLength = HV_HEARTBEAT_BUFFER_SIZE;
   heartbeatData->PacketBuffer       = ExAllocatePool(NonPagedPool, heartbeatData->PacketBufferLength);
@@ -133,22 +140,14 @@ HvpHeartbeatInitialize(
     return STATUS_INSUFFICIENT_RESOURCES;
   }
 
-  ntStatus = IoAttachDeviceByPointer(
-    heartbeatData->DeviceObject,
-    vmbusChannelDeviceObject
+  // Open the channel.
+  ntStatus = HvVmbusChannelOpen(
+    channelData,
+    HV_HEARTBEAT_RING_SIZE,
+    HV_HEARTBEAT_RING_SIZE,
+    (PHVCHANNEL_CALLBACK) HvpHeartbeatChannelCallback,
+    heartbeatData
   );
-  if (!NT_SUCCESS(ntStatus)) {
-    return ntStatus;
-  }
-
-  // Register the callback and open the channel.
-  ntStatus = HvVmbusChannelRegisterEventCallback(vmbusChannelDeviceObject, (PHVCHANNEL_EVENT_CALLBACK) HvpHeartbeatEventCallback, heartbeatData, NULL);
-  if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to register channel callback (0x%X)", ntStatus);
-    return ntStatus;
-  }
-
-  ntStatus = HvVmbusChannelOpen(vmbusChannelDeviceObject, HV_HEARTBEAT_RING_SIZE, HV_HEARTBEAT_RING_SIZE);
   if (!NT_SUCCESS(ntStatus)) {
     HvKdPrint("Failed to open channel (0x%X)", ntStatus);
     return ntStatus;

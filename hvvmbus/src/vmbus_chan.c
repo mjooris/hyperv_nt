@@ -7,11 +7,6 @@
 
 #include "hvvmbus.h"
 
-/// @brief DPC subfunction adding a new channel in response to channel offers.
-///        This function runs at IRQL DISPATCH_LEVEL.
-/// @param Dpc A pointer to the DPC object used to invoke this routine.
-/// @param VmbusData A pointer to the VMBus driver context.
-/// @param ChannelOfferMsg A pointer to the VMBus channel offer message.
 VOID
 HvpVmbusChannelOfferDpc(
   IN     PKDPC                        Dpc,
@@ -19,11 +14,8 @@ HvpVmbusChannelOfferDpc(
   IN     PVMBUS_MESSAGE_CHANNEL_OFFER ChannelOfferMsg
   )
 {
-  PHVVMBUS_CHANNEL_DATA vmbusChannelData;
-  UCHAR                 ntNameBuffer[64];
-  ANSI_STRING           ntNameString;
-  UNICODE_STRING        ntUnicodeString;
-  NTSTATUS              ntStatus;
+  PHVCHANNEL_DATA channelData;
+  NTSTATUS        ntStatus;
 
   HvKdPrint("New VMBus channel %u type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     ChannelOfferMsg->ChannelId, ChannelOfferMsg->ChannelType.Data1, ChannelOfferMsg->ChannelType.Data2, ChannelOfferMsg->ChannelType.Data3,
@@ -43,66 +35,33 @@ HvpVmbusChannelOfferDpc(
   }
 
   // Allocate new channel data.
-  vmbusChannelData = ExAllocatePool(NonPagedPool, sizeof (HVVMBUS_CHANNEL_DATA));
-  if (vmbusChannelData == NULL) {
+  channelData = ExAllocatePool(NonPagedPool, sizeof (*channelData));
+  if (channelData == NULL) {
     return;
   }
 
-  vmbusChannelData->VmbusData           = VmbusData;
-  vmbusChannelData->ChannelId           = ChannelOfferMsg->ChannelId;
-  vmbusChannelData->ChannelType         = ChannelOfferMsg->ChannelType;
-  vmbusChannelData->InstanceId          = ChannelOfferMsg->InstanceId;
-  vmbusChannelData->Flags               = ChannelOfferMsg->Flags;
-  vmbusChannelData->HasDedicatedInterrupt = ChannelOfferMsg->DedicatedInterrupt != 0; // TODO: Handle Server 2008, doesn't use this.
-  vmbusChannelData->ConnectionSignalId  = ChannelOfferMsg->ConnectionId; // TODO: Handle Server 2008, doesn't use this.
-  vmbusChannelData->IsOpen              = FALSE;
+  channelData->VmbusData              = VmbusData;
+  channelData->ChannelId              = ChannelOfferMsg->ChannelId;
+  channelData->ChannelType            = ChannelOfferMsg->ChannelType;
+  channelData->InstanceId             = ChannelOfferMsg->InstanceId;
+  channelData->Flags                  = ChannelOfferMsg->Flags;
+  channelData->HasDedicatedInterrupt  = ChannelOfferMsg->DedicatedInterrupt != 0; // TODO: Handle Server 2008, doesn't use this.
+  channelData->ConnectionSignalId     = ChannelOfferMsg->ConnectionId; // TODO: Handle Server 2008, doesn't use this.
+  channelData->IsOpen                 = FALSE;
+  channelData->Callback               = NULL;
+  channelData->CallbackContext        = NULL;
 
-  KeInitializeSpinLock(&vmbusChannelData->SpinLock);
-  KeInitializeDpc(&vmbusChannelData->EventDpc, (PKDEFERRED_ROUTINE) HvpVmbusChannelEventDpc, vmbusChannelData);
-
-  vmbusChannelData->EventCallback         = NULL;
-  vmbusChannelData->EventCallbackContext1 = NULL;
-  vmbusChannelData->EventCallbackContext2 = NULL;
-
-  // Create ANSI device name.
-  sprintf(ntNameBuffer, HV_VMBUS_CHANNEL_PATH, ChannelOfferMsg->ChannelId);
-  RtlInitString(&ntNameString, ntNameBuffer);
-
-  // Convert device name to Unicode.
-  ntStatus = RtlAnsiStringToUnicodeString(&ntUnicodeString, &ntNameString, TRUE);
-  if (!NT_SUCCESS(ntStatus)) {
-    return;
-  }
-
-  // Create new device object.
-  ntStatus = IoCreateDevice(
-    VmbusData->DriverObject,
-    sizeof (HVVMBUS_CHANNEL_DATA),
-    &ntUnicodeString,
-    FILE_DEVICE_HVCHANNEL,
-    0,
-    FALSE,
-    &vmbusChannelData->DeviceObject
-  );
-  if (!NT_SUCCESS(ntStatus)) {
-    ExFreePool(vmbusChannelData);
-    return;
-  }
-  vmbusChannelData->DeviceObject->DeviceExtension = vmbusChannelData;
-
-  HvKdPrint("Created channel %u device object at %p", vmbusChannelData->ChannelId, vmbusChannelData->DeviceObject);
+  KeInitializeSpinLock(&channelData->SpinLock);
+  KeInitializeDpc(&channelData->EventDpc, (PKDEFERRED_ROUTINE) HvpVmbusChannelEventDpc, channelData);
 
   // Add channel to channel data.
   KeAcquireSpinLockAtDpcLevel(&VmbusData->ChannelMapLock);
-  VmbusData->ChannelMap[vmbusChannelData->ChannelId] = vmbusChannelData;
+  VmbusData->ChannelMap[channelData->ChannelId] = channelData;
   KeReleaseSpinLockFromDpcLevel(&VmbusData->ChannelMapLock);
+
+  HvKdPrint("Added channel %u data at %p", channelData->ChannelId, channelData);
 }
 
-/// @brief DPC subfunction removing a current channel in response to rescinded channel offers.
-///        This function runs at IRQL DISPATCH_LEVEL.
-/// @param Dpc A pointer to the DPC object used to invoke this routine.
-/// @param VmbusData A pointer to the VMBus driver context.
-/// @param ChannelOfferMsg A pointer to the VMBus channel rescind offer message.
 VOID
 HvpVmbusRescindChannelOfferDpc(
   IN     PKDPC                                Dpc,
@@ -110,7 +69,7 @@ HvpVmbusRescindChannelOfferDpc(
   IN     PVMBUS_MESSAGE_RESCIND_CHANNEL_OFFER RescindChannelOfferMsg
   )
 {
-  PHVVMBUS_CHANNEL_DATA       vmbusChannelData;
+  PHVCHANNEL_DATA             channelData;
   VMBUS_MESSAGE_FREE_CHANNEL  freeChannelMsg;
   NTSTATUS                    ntStatus;
 
@@ -123,11 +82,11 @@ HvpVmbusRescindChannelOfferDpc(
   }
 
   // Remove channel from current channels.
-  vmbusChannelData = VmbusData->ChannelMap[RescindChannelOfferMsg->ChannelId];
+  channelData = VmbusData->ChannelMap[RescindChannelOfferMsg->ChannelId];
   VmbusData->ChannelMap[RescindChannelOfferMsg->ChannelId] = NULL;
   KeReleaseSpinLockFromDpcLevel(&VmbusData->ChannelMapLock);
 
-  ExFreePool(vmbusChannelData); // TODO: There is definitely more than this. Need to determine if such hot removes are even possible for some drivers.
+  ExFreePool(channelData); // TODO: There is definitely more than this. Need to determine if such hot removes are even possible for some drivers.
 
   // Notify Hyper-V the channel ID can be freed.
   freeChannelMsg.Header.MessageType = VmbusMessageTypeFreeChannel;
@@ -138,40 +97,32 @@ HvpVmbusRescindChannelOfferDpc(
   }
 }
 
-/// @brief DPC function handling new channel events.
-///        This function runs at IRQL DISPATCH_LEVEL.
-/// @param Dpc A pointer to the DPC object used to invoke this routine.
-/// @param VmbusChannelData A pointer to the VMBus channel driver context.
-/// @param SystemArgument1 Not used.
-/// @param SystemArgument2 Not used.
 VOID
 HvpVmbusChannelEventDpc(
-  IN PKDPC Dpc,
-  IN PHVVMBUS_CHANNEL_DATA VmbusChannelData,
-  IN PVOID SystemArgument1,
-  IN PVOID SystemArgument2
+  IN PKDPC            Dpc,
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN PVOID            SystemArgument1,
+  IN PVOID            SystemArgument2
   )
 {
-  PHVCHANNEL_EVENT_CALLBACK Callback;
-  PVOID                     Context1;
-  PVOID                     Context2;
+  PHVCHANNEL_CALLBACK   Callback;
+  PVOID                 Context;
 
   // Get the callback data.
-  KeAcquireSpinLockAtDpcLevel(&VmbusChannelData->SpinLock);
-  Callback = VmbusChannelData->EventCallback;
-  Context1 = VmbusChannelData->EventCallbackContext1;
-  Context2 = VmbusChannelData->EventCallbackContext2;
-  KeReleaseSpinLockFromDpcLevel(&VmbusChannelData->SpinLock);
+  KeAcquireSpinLockAtDpcLevel(&ChannelData->SpinLock);
+  Callback = ChannelData->Callback;
+  Context  = ChannelData->CallbackContext;
+  KeReleaseSpinLockFromDpcLevel(&ChannelData->SpinLock);
 
   // Invoke callback for event, if any.
   if (Callback != NULL) {
-    Callback(Context1, Context2);
+    Callback(ChannelData, Context);
   }
 }
 
 NTSTATUS
 HvpVmbusRequestChannels(
-  IN PHVVMBUS_DATA VmbusData
+  IN PHVVMBUS_DATA  VmbusData
   )
 {
   VMBUS_MESSAGE_REQUEST_CHANNELS  requestChannelsMsg;
@@ -203,10 +154,10 @@ HvpVmbusRequestChannels(
 
 NTSTATUS
 HvpVmbusCreateGpadl(
-  IN OUT PHVVMBUS_CHANNEL_DATA VmbusChannelData,
-  IN     ULONG Length,
-     OUT PVOID *Buffer,
-     OUT PULONG GpadlId
+  IN OUT PHVCHANNEL_DATA  ChannelData,
+  IN     ULONG            Length,
+     OUT PVOID            *Buffer,
+     OUT PULONG           GpadlId
   )
 {
   PHVVMBUS_DATA               vmbusData;
@@ -220,7 +171,7 @@ HvpVmbusCreateGpadl(
   BOOLEAN                     multipleMessages;
   NTSTATUS                    ntStatus;
 
-  vmbusData = VmbusChannelData->VmbusData;
+  vmbusData = ChannelData->VmbusData;
 
   if ((Length == 0) || (Length != ROUND_TO_PAGES(Length))) {
     return STATUS_INVALID_PARAMETER;
@@ -244,7 +195,7 @@ HvpVmbusCreateGpadl(
   // For larger requests, a creation message + one or more additional messages are needed.
   multipleMessages = pageCount > VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS;
   HvKdPrint("Allocated GPADL ID 0x%X for channel %u, %u pages at va 0x%X, multi: %u",
-    *GpadlId, VmbusChannelData->ChannelId, pageCount, *Buffer, multipleMessages);
+    *GpadlId, ChannelData->ChannelId, pageCount, *Buffer, multipleMessages);
 
   // Create the GPADL creation message.
   createGpadlMsgPageCount = multipleMessages ? VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS : pageCount;
@@ -257,7 +208,7 @@ HvpVmbusCreateGpadl(
   }
 
   createGpadlMsg->Header.MessageType    = VmbusMessageTypeCreateGpadl;
-  createGpadlMsg->ChannelId             = VmbusChannelData->ChannelId;
+  createGpadlMsg->ChannelId             = ChannelData->ChannelId;
   createGpadlMsg->GpadlId               = *GpadlId;
   createGpadlMsg->RangeCount            = 1;
   createGpadlMsg->TotalRangeArrayLength = sizeof (createGpadlMsg->Range) + (pageCount * sizeof (ULARGE_INTEGER));
@@ -312,91 +263,91 @@ HvpVmbusCreateGpadl(
 
 VOID
 HvpVmbusChannelSignal(
-  IN PHVVMBUS_CHANNEL_DATA VmbusChannelData
+  IN PHVCHANNEL_DATA  ChannelData
   )
 {
   HYPERCALLSTATUS hypercallStatus;
 
-  if (!VmbusChannelData->HasDedicatedInterrupt) {
-    InterlockedBitTestAndSet(VmbusChannelData->VmbusData->VmbusTxEventFlags->Flags32, VmbusChannelData->ChannelId);
+  if (!ChannelData->HasDedicatedInterrupt) {
+    InterlockedBitTestAndSet(ChannelData->VmbusData->VmbusTxEventFlags->Flags32, ChannelData->ChannelId);
   }
 
-  hypercallStatus = HvpHypercallSignalEvent(VmbusChannelData->VmbusData, VmbusChannelData->ConnectionSignalId);
+  hypercallStatus = HvpHypercallSignalEvent(ChannelData->VmbusData, ChannelData->ConnectionSignalId);
   if (hypercallStatus != HYPERCALL_STATUS_SUCCESS) {
-    HvKdPrint("Failed to signal channel %u (connection ID %u) with status 0x%X", VmbusChannelData->ChannelId, VmbusChannelData->ConnectionSignalId, hypercallStatus);
+    HvKdPrint("Failed to signal channel %u (connection ID %u) with status 0x%X", ChannelData->ChannelId, ChannelData->ConnectionSignalId, hypercallStatus);
   }
 }
 
 ULONG
 HvpVmbusChannelReadRxRing(
-  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
-  IN  ULONG                 ReadIndex,
-  IN  ULONG                 ReadLength,
-  OUT PVOID                 Buffer,
-  IN  ULONG                 Length
+  IN  PHVCHANNEL_DATA ChannelData,
+  IN  ULONG           ReadIndex,
+  IN  ULONG           ReadLength,
+  OUT PVOID           Buffer,
+  IN  ULONG           Length
   )
 {
   ULONG fragmentLength;
 
   // Copy data from the ring, accounting for wraparound if needed.
-  if (Length > (VmbusChannelData->RxRingLength - ReadIndex)) {
-    fragmentLength = VmbusChannelData->RxRingLength - ReadIndex;
+  if (Length > (ChannelData->RxRingLength - ReadIndex)) {
+    fragmentLength = ChannelData->RxRingLength - ReadIndex;
     HvKdPrint("RX wraparound by %u bytes", fragmentLength);
 
-    RtlCopyMemory(Buffer, &VmbusChannelData->RxRing->Buffer[ReadIndex], fragmentLength);
-    RtlCopyMemory(((PUCHAR) Buffer) + fragmentLength, VmbusChannelData->RxRing->Buffer, Length - fragmentLength);
+    RtlCopyMemory(Buffer, &ChannelData->RxRing->Buffer[ReadIndex], fragmentLength);
+    RtlCopyMemory(((PUCHAR) Buffer) + fragmentLength, ChannelData->RxRing->Buffer, Length - fragmentLength);
   } else {
-    RtlCopyMemory(Buffer, &VmbusChannelData->RxRing->Buffer[ReadIndex], Length);
+    RtlCopyMemory(Buffer, &ChannelData->RxRing->Buffer[ReadIndex], Length);
   }
 
-  return HvpVmbusChannelSeekRxRing(VmbusChannelData, ReadIndex, ReadLength);
+  return HvpVmbusChannelSeekRxRing(ChannelData, ReadIndex, ReadLength);
 }
 
 ULONG
 HvpVmbusChannelWriteTxRing(
-  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
-  IN  ULONG                 WriteIndex,
-  IN  PVOID                 Buffer,
-  IN  ULONG                 Length
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN ULONG            WriteIndex,
+  IN PVOID            Buffer,
+  IN ULONG            Length
   )
 {
   ULONG fragmentLength;
 
   // Copy data to the ring, accounting for wraparound if needed.
-  if (Length > (VmbusChannelData->TxRingLength - WriteIndex)) {
-    fragmentLength = VmbusChannelData->TxRingLength - WriteIndex;
+  if (Length > (ChannelData->TxRingLength - WriteIndex)) {
+    fragmentLength = ChannelData->TxRingLength - WriteIndex;
     HvKdPrint("TX wraparound by %u bytes", fragmentLength);
 
-    RtlCopyMemory(&VmbusChannelData->TxRing->Buffer[WriteIndex], Buffer, fragmentLength);
-    RtlCopyMemory(VmbusChannelData->TxRing->Buffer, ((PUCHAR) Buffer) + fragmentLength, Length - fragmentLength);
+    RtlCopyMemory(&ChannelData->TxRing->Buffer[WriteIndex], Buffer, fragmentLength);
+    RtlCopyMemory(ChannelData->TxRing->Buffer, ((PUCHAR) Buffer) + fragmentLength, Length - fragmentLength);
   } else {
-    RtlCopyMemory(&VmbusChannelData->TxRing->Buffer[WriteIndex], Buffer, Length);
+    RtlCopyMemory(&ChannelData->TxRing->Buffer[WriteIndex], Buffer, Length);
   }
 
   // Advance the write index, making sure to account for wraparound.
-  return (WriteIndex + Length) % VmbusChannelData->TxRingLength;
+  return (WriteIndex + Length) % ChannelData->TxRingLength;
 }
 
 ULONG
 HvpVmbusChannelZeroTxRing(
-  IN  PHVVMBUS_CHANNEL_DATA VmbusChannelData,
-  IN  ULONG                 WriteIndex,
-  IN  ULONG                 Length
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN ULONG            WriteIndex,
+  IN ULONG            Length
   )
 {
   ULONG fragmentLength;
 
   // Zero the ring buffer, accounting for wraparound if needed.
-  if (Length > (VmbusChannelData->TxRingLength - WriteIndex)) {
-    fragmentLength = VmbusChannelData->TxRingLength - WriteIndex;
+  if (Length > (ChannelData->TxRingLength - WriteIndex)) {
+    fragmentLength = ChannelData->TxRingLength - WriteIndex;
     HvKdPrint("TX wraparound by %u bytes", fragmentLength);
 
-    RtlZeroMemory(&VmbusChannelData->TxRing->Buffer[WriteIndex], fragmentLength);
-    RtlZeroMemory(VmbusChannelData->TxRing->Buffer, Length - fragmentLength);
+    RtlZeroMemory(&ChannelData->TxRing->Buffer[WriteIndex], fragmentLength);
+    RtlZeroMemory(ChannelData->TxRing->Buffer, Length - fragmentLength);
   } else {
-    RtlZeroMemory(&VmbusChannelData->TxRing->Buffer[WriteIndex], Length);
+    RtlZeroMemory(&ChannelData->TxRing->Buffer[WriteIndex], Length);
   }
 
   // Advance the write index, making sure to account for wraparound.
-  return (WriteIndex + Length) % VmbusChannelData->TxRingLength;
+  return (WriteIndex + Length) % ChannelData->TxRingLength;
 }
