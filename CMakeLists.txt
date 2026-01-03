@@ -10,4 +10,5 @@ include_directories(${CMAKE_SOURCE_DIR}/include)
 
 # Driver projects.
 add_subdirectory(hvvmbus)
+add_subdirectory(hvhid)
 add_subdirectory(hvic)
