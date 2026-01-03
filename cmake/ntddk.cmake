@@ -5,8 +5,8 @@
 #
 
 set(NTDDK_WINVER "0x0351" CACHE STRING "Default WINVER for NTDDK targets")
-set(NTDDK_INC "${CMAKE_SOURCE_DIR}/ddk/nt4_inc" CACHE STRING "")
-set(NTDDK_LIB "${CMAKE_SOURCE_DIR}/ddk/nt4_lib" CACHE STRING "")
+set(NTDDK_INC "${CMAKE_SOURCE_DIR}/ddk/nt4_ddk/inc" CACHE STRING "")
+set(NTDDK_LIB "${CMAKE_SOURCE_DIR}/ddk/nt4_ddk/lib_i386" CACHE STRING "")
 
 set(NTDDK_ADDITIONAL_FLAGS_FILE "${CMAKE_CURRENT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/wdkflags.h")
 file(WRITE ${NTDDK_ADDITIONAL_FLAGS_FILE} "#pragma runtime_checks(\"suc\", off)")

@@ -4,7 +4,7 @@
             "name": "NT4",
             "includePath": [
                 "${workspaceFolder}/include",
-                "${workspaceFolder}/ddk/nt4_inc"
+                "${workspaceFolder}/ddk/nt4_ddk/inc"
             ],
             "defines": [
                 "DBG",
