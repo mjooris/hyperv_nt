@@ -18,18 +18,44 @@
 //
 // Guest OS Identity.
 #define HV_MSR_GUEST                  0x40000000
-#define HV_MSR_GUEST_BUILD_MASK       BITRange64(0, 15)
-#define HV_MSR_GUEST_SP_MASK          BITRange64(16, 23)
-#define HV_MSR_GUEST_SP_SHIFT         16
-#define HV_MSR_GUEST_MINOR_MASK       BITRange64(24, 31)
-#define HV_MSR_GUEST_MINOR_SHIFT      24
-#define HV_MSR_GUEST_MAJOR_MASK       BITRange64(32, 39)
-#define HV_MSR_GUEST_MAJOR_SHIFT      32
-#define HV_MSR_GUEST_OSID_MASK        BITRange64(40, 47)
-#define HV_MSR_GUEST_OSID_SHIFT       40
-#define HV_MSR_GUEST_VENID_MASK       BITRange64(48, 62)
-#define HV_MSR_GUEST_VENID_SHIFT      48
-#define HV_MSR_GUEST_OPENSOURCE       BIT63
+
+typedef union {
+  struct {
+    union {
+      struct {
+        ULONGLONG BuildNumber : 16;
+        ULONGLONG ServiceVersion : 8;
+        ULONGLONG MinorVersion : 8;
+        ULONGLONG MajorVersion : 8;
+        ULONGLONG OsId : 8;
+#define HV_OS_ID_UNDEFINED    0x0
+#define HV_OS_ID_MSDOS        0x1
+#define HV_OS_ID_WINDOWS3X    0x2
+#define HV_OS_ID_WINDOWS9X    0x3
+#define HV_OS_ID_WINDOWSNT    0x4
+#define HV_OS_ID_WINDOWSCE    0x5
+        ULONGLONG VendorId : 15;
+#define HV_VENDOR_ID_MICROSOFT    0x0001
+#define HV_VENDOR_ID_HPE          0x0002
+#define HV_VENDOR_ID_BLACKBERRY   0x0003
+#define HV_VENDOR_ID_LANCOM       0x0200
+      } ClosedSource;
+      struct {
+        ULONGLONG BuildNumber : 16;
+        ULONGLONG Version : 32;
+        ULONGLONG OsId : 8;
+        ULONGLONG OsType : 7;
+#define HV_OS_TYPE_LINUX      0x1
+#define HV_OS_TYPE_FREEBSD    0x2
+#define HV_OS_TYPE_XEN        0x3
+#define HV_OS_TYPE_ILLUMOS    0x4
+      } OpenSource;
+    };
+    ULONGLONG IsOpenSource : 1;
+  };
+  ULONGLONG Value;
+} HV_GUEST_ID;
+
 // Hypercall Interface.
 #define HV_MSR_HYPERCALL              0x40000001
 #define HV_MSR_HYPERCALL_ENABLE       BIT0

@@ -70,12 +70,22 @@ HvpSetGuestId(
   VOID
   )
 {
-  ULONGLONG msrValue64;
+  HV_GUEST_ID               guestId;
+  ULONGLONG                 msrValue;
 
-  // Set guest identification MSR. TODO: actually report correct info.
-  __writemsr(HV_MSR_GUEST, 0x0000000101000565ULL);
-  HvDbgPrint("write guest OS MSR");
+  // Windows NT prior to version 4.0 does not export PsGetVersion.
+  // PsGetVersion does not exist at all prior to 3.51.
+  //
+  // Just report as NT 4.0 here always.
+  // Version information is mainly reported via KVP, which can be done much later when the registry has been configured.
+  guestId.IsOpenSource = 0;
+  guestId.ClosedSource.MajorVersion = 4;
+  guestId.ClosedSource.MinorVersion = 0;
+  guestId.ClosedSource.BuildNumber = 1381;
+  guestId.ClosedSource.ServiceVersion = 0;
+  guestId.ClosedSource.OsId     = HV_OS_ID_WINDOWSNT;
+  guestId.ClosedSource.VendorId = HV_VENDOR_ID_MICROSOFT;
 
-  msrValue64 = __readmsr(HV_MSR_GUEST);
-  HvDbgPrint("Read guest OS MSR long 0x%llX", msrValue64);
+  // Set guest identification MSR.
+  __writemsr(HV_MSR_GUEST, guestId.Value);
 }
