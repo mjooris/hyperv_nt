@@ -58,9 +58,9 @@
 #define ARRAYSIZE(x)      (sizeof (x) / sizeof (*(x)))
 
 #if DBG
-#define HvKdPrint(fmt, ...) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__);}
+#define HvDbgPrint(fmt, ...) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
 #else
-#define HvKdPrint(fmt, ...)
+#define HvDbgPrint(fmt, ...)
 #endif
 
 #define BitTest _bittest
@@ -120,9 +120,7 @@ _interlockedbittestandreset (
 #endif
 
 #define HV_VMBUS_ROOT_PATH        L"\\Device\\hvvmbus"
-#define HV_VMBUS_CHANNEL_PATH     "\\Device\\hvchan%u"
 #define FILE_DEVICE_HVVMBUS       0x00009F64
-#define FILE_DEVICE_HVCHANNEL     0x00009F68
 
 //
 // VMBus channel data.
@@ -233,15 +231,6 @@ HvVmbusChannelWritePacket(
   IN ULONGLONG          TransactionId,
   IN PVOID              Buffer,
   IN ULONG              Length
-  );
-
-// Not defined in NTDDK, but available.
-NTSYSAPI
-int
-sprintf(
-  char *s,
-  const char *format,
-  ...
   );
 
 #endif

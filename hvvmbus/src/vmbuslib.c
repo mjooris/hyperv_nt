@@ -53,7 +53,7 @@ HvVmbusGetNextChannelData(
     return STATUS_INVALID_DEVICE_REQUEST;
   }
 
-  HvKdPrint("Start channel ID: %u, matching type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvDbgPrint("Start channel ID: %u, matching type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     *ChannelId, ChannelType.Data1, ChannelType.Data2, ChannelType.Data3,
     ChannelType.Data4[0], ChannelType.Data4[1], ChannelType.Data4[2], ChannelType.Data4[3],
     ChannelType.Data4[4], ChannelType.Data4[5], ChannelType.Data4[6], ChannelType.Data4[7]
@@ -74,7 +74,7 @@ HvVmbusGetNextChannelData(
   if (*ChannelData == NULL) {
     return STATUS_NOT_FOUND;
   }
-  HvKdPrint("Found channel %u data 0x%X", (*ChannelData)->ChannelId, *ChannelData);
+  HvDbgPrint("Found channel %u data 0x%X", (*ChannelData)->ChannelId, *ChannelData);
 
   *ChannelId = (*ChannelData)->ChannelId;
   return STATUS_SUCCESS;
@@ -102,7 +102,7 @@ HvVmbusChannelOpen(
   ASSERT(sizeof (VMBUS_RING_BUFFER) == PAGE_SIZE);
 
   // TODO: Must be below DISPATCH_LEVEL.
-  HvKdPrint("Current IRQL: %u", KeGetCurrentIrql());
+  HvDbgPrint("Current IRQL: %u", KeGetCurrentIrql());
   if (KeGetCurrentIrql() >= DISPATCH_LEVEL) {
     return STATUS_INVALID_DEVICE_STATE;
   }
@@ -125,8 +125,8 @@ HvVmbusChannelOpen(
   // TX and RX headers take one page each.
   ringBufferLength = TxRingLength + RxRingLength + (PAGE_SIZE * 2);
 
-  HvKdPrint("Opening channel %u, flags: 0x%X", ChannelData->ChannelId, ChannelData->Flags);
-  HvKdPrint("  TX: 0x%X, RX: 0x%X, total ring: 0x%X", TxRingLength, RxRingLength, ringBufferLength);
+  HvChanDbgPrint(ChannelData, "Flags: 0x%X", ChannelData->Flags);
+  HvChanDbgPrint(ChannelData, "TX: 0x%X, RX: 0x%X, total ring: 0x%X", TxRingLength, RxRingLength, ringBufferLength);
 
   ntStatus = HvpVmbusCreateGpadl(ChannelData, ringBufferLength, &ringBuffer, &ringBufferGpadlId);
   if (!NT_SUCCESS(ntStatus)) {
@@ -155,7 +155,7 @@ HvVmbusChannelOpen(
   // Send open channel message to Hyper-V.
   ntStatus = HvpVmbusSendMessage(vmbusData, (PVMBUS_MESSAGE) &openChannelMsg);
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to open channel");
+    HvChanDbgPrint(ChannelData, "Failed to open channel");
     return ntStatus;
   }
 
@@ -168,12 +168,11 @@ HvVmbusChannelOpen(
     &vmbusData->OpenChannelResponseTimeout
   );
   if (ntStatus == STATUS_TIMEOUT) {
-    HvKdPrint("Timed out waiting for VMBus open channel response");
+    HvChanDbgPrint(ChannelData, "Timed out waiting for VMBus open channel response");
     return ntStatus;
   }
 
-  HvKdPrint("Channel %u open result: 0x%X", ChannelData->ChannelId, vmbusData->OpenChannelResponse.Result);
-
+  HvChanDbgPrint(ChannelData, "Open result: 0x%X", vmbusData->OpenChannelResponse.Result);
   if (vmbusData->OpenChannelResponse.Result != HV_RESULT_OK) {
     return STATUS_IO_DEVICE_ERROR;
   }
@@ -209,7 +208,8 @@ HvVmbusChannelGetAvailablePacket(
   HvpVmbusChannelReadRxRing(ChannelData, ChannelData->RxRing->ReadIndex, sizeof (pktHeader), &pktHeader, sizeof (pktHeader));
   pktHeaderLength = pktHeader.HeaderLength << VMBUS_PACKET_SIZE_SHIFT;
   pktDataLength   = (pktHeader.TotalLength << VMBUS_PACKET_SIZE_SHIFT) - pktHeaderLength;
-  HvKdPrint("Packet type %u at read index 0x%X, hdr sz: %u, dat sz: %u", pktHeader.Type, ChannelData->RxRing->ReadIndex, pktHeaderLength, pktDataLength);
+  HvChanDbgVerbosePrint(ChannelData, "Packet type %u at read index 0x%X, hdr sz: %u, dat sz: %u",
+    pktHeader.Type, ChannelData->RxRing->ReadIndex, pktHeaderLength, pktDataLength);
 
   if (Type != NULL) {
     *Type  = pktHeader.Type;
@@ -245,7 +245,8 @@ HvVmbusChannelReadPacket(
   if (ChannelData->RxRing->ReadIndex == ChannelData->RxRing->WriteIndex) {
     return STATUS_NOT_FOUND;
   }
-  //HvKdPrint("Current RX read index: 0x%X, current RX write index: 0x%X", ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
+  HvChanDbgVerbosePrint(ChannelData, "Current RX read index: 0x%X, current RX write index: 0x%X",
+    ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
 
   // Read the packet header.
   HvpVmbusChannelReadRxRing(ChannelData, ChannelData->RxRing->ReadIndex, sizeof (pktHeader), &pktHeader, sizeof (pktHeader));
@@ -275,7 +276,8 @@ HvVmbusChannelReadPacket(
 
   // Update the read index.
   ChannelData->RxRing->ReadIndex = rxReadIndexNew;
-  //HvKdPrint("New RX read index: 0x%X, new RX write index: 0x%X", ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
+  HvChanDbgVerbosePrint(ChannelData, "New RX read index: 0x%X, new RX write index: 0x%X",
+    ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
 
   return STATUS_SUCCESS;
 }
@@ -299,6 +301,9 @@ HvVmbusChannelWritePacket(
   ULONG                 writeIndexNew;
   ULARGE_INTEGER        writeIndexShifted;
 
+  HvChanDbgVerbosePrint(ChannelData, "Current TX read index: 0x%X, current TX write index: 0x%X",
+    ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex);
+
   pktHeaderLength = sizeof (pktHeader);
   pktTotalLength  = pktHeaderLength + Length;
   pktTotalLengthAligned = VMBUS_PACKET_ALIGN(pktTotalLength);
@@ -309,7 +314,7 @@ HvVmbusChannelWritePacket(
   pktHeader.HeaderLength  = pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT;
   pktHeader.TotalLength   = pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT;
 
-  HvKdPrint("Packet type %u, flags 0x%X, hdr len 0x%X, total len 0x%X",
+  HvChanDbgVerbosePrint(ChannelData, "Packet type %u, flags 0x%X, hdr len 0x%X, total len 0x%X",
     pktHeader.Type, pktHeader.Flags, pktHeaderLength, pktTotalLength);
 
   writeIndexOld               = ChannelData->TxRing->WriteIndex;
@@ -321,14 +326,14 @@ HvVmbusChannelWritePacket(
   writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, Buffer, Length);
   writeIndexNew = HvpVmbusChannelZeroTxRing(ChannelData, writeIndexNew, pktTotalLengthAligned - pktTotalLength);
   writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &writeIndexShifted, sizeof (writeIndexShifted));
-  
- // HvKdPrint("TX ridx: 0x%X, old TX widx: 0x%X", ChannelData->RingTx->ReadIndex, writeIndexOld);
- // HvKdPrint("TX imask: 0x%X, RX imask: 0x%X, channel: %u", ChannelData->RingTx->InterruptMask, ChannelData->RingRx->InterruptMask, ChannelData->ChannelId);
 
   // Update write index and notify Hyper-V if required.
   // Hyper-V only needs to be notified if the ring buffer is changing state from empty to having some amount of data.
   // It does not need notification if the buffer already has some amount of data, and we are just adding more.
   ChannelData->TxRing->WriteIndex = writeIndexNew;
+
+  HvChanDbgVerbosePrint(ChannelData, "New TX read index: 0x%X, new TX write index: 0x%X",
+    ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex);
   
   if ((ChannelData->TxRing->InterruptMask == 0) && (writeIndexOld == ChannelData->TxRing->ReadIndex)) {
     ChannelData->TxRing->GuestToHostInterruptCount++;

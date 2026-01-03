@@ -28,13 +28,13 @@ HvpIcProcessNegotiateMessage(
   BOOLEAN       foundMessageVersion;
 
   if ((NegotiateMsg->FrameworkVersionCount == 0) || (NegotiateMsg->MessageVersionCount == 0)) {
-    HvKdPrint("Invalid framework or message version count");
+    HvDbgPrint("Invalid framework or message version count");
     return STATUS_INVALID_PARAMETER;
   }
 
   negotiateVersionCount = NegotiateMsg->FrameworkVersionCount + NegotiateMsg->MessageVersionCount;
   if (negotiateVersionCount < 2) {
-    HvKdPrint("Invalid total version count");
+    HvDbgPrint("Invalid total version count");
     return STATUS_INVALID_PARAMETER;
   }
 
@@ -45,7 +45,7 @@ HvpIcProcessNegotiateMessage(
   foundFrameworkVersion = FALSE;
   for (ULONG i = 0; i < ARRAYSIZE(mHvIcFrameworkVersions); i++) {
     for (ULONG j = 0; i < NegotiateMsg->FrameworkVersionCount; i++) {
-      HvKdPrint("Checking framework version %u.%u against %u.%u",
+      HvDbgPrint("Checking framework version %u.%u against %u.%u",
         mHvIcFrameworkVersions[i].Major, mHvIcFrameworkVersions[i].Minor,
         NegotiateMsg->Versions[j].Major, NegotiateMsg->Versions[j].Minor);
 
@@ -66,7 +66,7 @@ HvpIcProcessNegotiateMessage(
   foundMessageVersion = FALSE;
   for (ULONG i = 0; i < SupportedMessageVersionCount; i++) {
     for (ULONG j = NegotiateMsg->FrameworkVersionCount; i < negotiateVersionCount; i++) {
-      HvKdPrint("Checking message version %u.%u against %u.%u",
+      HvDbgPrint("Checking message version %u.%u against %u.%u",
         SupportedMessageVersions[i].Major, SupportedMessageVersions[i].Minor,
         NegotiateMsg->Versions[j].Major, NegotiateMsg->Versions[j].Minor);
 
@@ -84,13 +84,13 @@ HvpIcProcessNegotiateMessage(
   }
 
   if (!foundFrameworkVersion || !foundMessageVersion) {
-    HvKdPrint("Unsupported framework/message versions");
+    HvDbgPrint("Unsupported framework/message versions");
     NegotiateMsg->FrameworkVersionCount = 0;
     NegotiateMsg->MessageVersionCount   = 0;
     return STATUS_NOT_SUPPORTED;
   }
 
-  HvKdPrint("Found supported framework version %u.%u, message version %u.%u",
+  HvDbgPrint("Found supported framework version %u.%u, message version %u.%u",
     frameworkVersion.Major, frameworkVersion.Minor,
     MessageVersion->Major, MessageVersion->Minor);
 
@@ -109,7 +109,7 @@ HvIcDispatchCreateClose(
   IN PIRP Irp
   )
 {
-  HvKdPrint("Create/close IRP: 0x%X", Irp);
+  HvDbgPrint("Create/close IRP: 0x%X", Irp);
 
   // Complete request right away.
   Irp->IoStatus.Status = STATUS_SUCCESS;
@@ -134,7 +134,7 @@ DriverEntry(
   PDEVICE_OBJECT  deviceObject;
   NTSTATUS        ntStatus;
 
-  HvKdPrint("Hyper-V IC driver starting");
+  HvDbgPrint("Hyper-V IC driver starting");
 
   // Ensure the driver is running on Hyper-V.
   ntStatus = HvDetectHyperV();
@@ -154,9 +154,9 @@ DriverEntry(
   // Initialize heartbeat.
   ntStatus = HvpHeartbeatInitialize(DriverObject, RegistryPath, vmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to initialize heartbeat driver (0x%X)", ntStatus);
+    HvDbgPrint("Failed to initialize heartbeat driver (0x%X)", ntStatus);
   }
 
-  HvKdPrint("Hyper-V IC driver started");
+  HvDbgPrint("Hyper-V IC driver started");
   return STATUS_SUCCESS;
 }

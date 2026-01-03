@@ -5,6 +5,7 @@
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
+#include <stdio.h>
 #include "hvvmbus.h"
 
 static const VMBUS_VERSION mVmbusVersions[] = {
@@ -55,14 +56,14 @@ HvpVmbusMessageDpc(
   // Get incoming message for VMBus.
   hvMessage = &VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE];
   if ((hvMessage->MessageType != HvMessageTypeChannel) || (hvMessage->PayloadSize < sizeof (vmbusMessage->Header))) {
-    HvKdPrint("Received invalid Hyper-V message type %u: %u bytes", hvMessage->MessageType, hvMessage->PayloadSize);
+    HvDbgPrint("Received invalid Hyper-V message type %u: %u bytes", hvMessage->MessageType, hvMessage->PayloadSize);
     HvpSynicEom(VmbusData);
     return;
   }
 
   vmbusMessage = (PVMBUS_MESSAGE) hvMessage->Data;
   if ((vmbusMessage->Header.MessageType > VmbusMessageTypeMax) || (hvMessage->PayloadSize < mVmbusMessageSizes[vmbusMessage->Header.MessageType])) {
-    HvKdPrint("Received invalid VMBus message size %u bytes for type %u, should be %u bytes",
+    HvDbgPrint("Received invalid VMBus message size %u bytes for type %u, should be %u bytes",
       hvMessage->PayloadSize, vmbusMessage->Header.MessageType,
       mVmbusMessageSizes[vmbusMessage->Header.MessageType]
     );
@@ -70,7 +71,7 @@ HvpVmbusMessageDpc(
     return;
   }
 
-  HvKdPrint("Received new VMBus message type %u, length: %u bytes", vmbusMessage->Header.MessageType, hvMessage->PayloadSize);
+  HvDbgPrint("Received new VMBus message type %u, length: %u bytes", vmbusMessage->Header.MessageType, hvMessage->PayloadSize);
   switch (vmbusMessage->Header.MessageType) {
     case VmbusMessageTypeChannelOffer:
       HvpVmbusChannelOfferDpc(Dpc, VmbusData, &vmbusMessage->ChannelOffer);
@@ -100,7 +101,7 @@ HvpVmbusMessageDpc(
       break;
 
     default:
-      HvKdPrint("Received unexpected VMBus message type %u", vmbusMessage->Header.MessageType);
+      HvDbgPrint("Received unexpected VMBus message type %u", vmbusMessage->Header.MessageType);
       break;
   }
 
@@ -149,7 +150,7 @@ HvpVmbusSendMessageWithSize(
   VmbusData->PostMessage->PayloadSize  = VmbusMessageSize;
   RtlCopyMemory(VmbusData->PostMessage->Message, VmbusMessage, VmbusMessageSize);
 
-  HvKdPrint("Post to conn 0x%X, type 0x%X, %u bytes", VmbusData->PostMessage->ConnectionId,
+  HvDbgPrint("Post to conn 0x%X, type 0x%X, %u bytes", VmbusData->PostMessage->ConnectionId,
     VmbusData->PostMessage->MessageType, VmbusData->PostMessage->PayloadSize);
 
   // Multiple hypercalls may fail due to lack of resources on the host
@@ -181,7 +182,7 @@ HvpVmbusSendMessageWithSize(
   }
 
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Post of VMBus message type %u failed with hypercall status: 0x%X",
+    HvDbgPrint("Post of VMBus message type %u failed with hypercall status: 0x%X",
       VmbusMessage->Header.MessageType, hypercallStatus);
   }
 
@@ -235,7 +236,7 @@ HvpVmbusConnect(
   NTSTATUS       ntStatus;
 
   for (int i = 0; i < ARRAYSIZE(mVmbusVersions); i++) {
-    HvKdPrint("Attempting connection with VMBus version %u.%u", mVmbusVersions[i].Major, mVmbusVersions[i].Minor);
+    HvDbgPrint("Attempting connection with VMBus version %u.%u", mVmbusVersions[i].Major, mVmbusVersions[i].Minor);
     ntStatus = HvpVmbusNegotiateConnection(VmbusData, mVmbusVersions[i]);
     if (NT_SUCCESS(ntStatus)) {
       VmbusData->VmbusVersion = mVmbusVersions[i];
@@ -244,11 +245,11 @@ HvpVmbusConnect(
         ((VmbusData->VmbusVersion.Major == vmbusVersion2008.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008.Minor)) || 
         ((VmbusData->VmbusVersion.Major == vmbusVersion2008R2.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008R2.Minor))
       );
-      HvKdPrint("Connected to VMBus version %u.%u", VmbusData->VmbusVersion.Major, VmbusData->VmbusVersion.Minor);
+      HvDbgPrint("Connected to VMBus version %u.%u", VmbusData->VmbusVersion.Major, VmbusData->VmbusVersion.Minor);
       break;
     }
 
-    HvKdPrint("Failed connection with status 0x%X", ntStatus);
+    HvDbgPrint("Failed connection with status 0x%X", ntStatus);
     if (ntStatus != STATUS_NOT_SUPPORTED) {
       break;
     }
@@ -270,7 +271,7 @@ HvpVmbusInit(
     return STATUS_INSUFFICIENT_RESOURCES;
   }
   VmbusData->PostMessageAddress = MmGetPhysicalAddress(VmbusData->PostMessage);
-  HvKdPrint("VMBus post message data located at %p, physical: 0x%X", VmbusData->PostMessage, VmbusData->PostMessageAddress);
+  HvDbgPrint("VMBus post message data located at %p, physical: 0x%X", VmbusData->PostMessage, VmbusData->PostMessageAddress);
 
   VmbusData->VmbusEventFlagsPage = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
   VmbusData->VmbusMonitorPage1 = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);

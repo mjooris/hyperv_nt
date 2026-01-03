@@ -21,7 +21,7 @@ HvpHypercallInit(
   }
 
   hypercallAddress = MmGetPhysicalAddress(VmbusData->HypercallPage);
-  HvKdPrint("Hypercall page located at %p (physical: 0x%X)", VmbusData->HypercallPage, hypercallAddress.LowPart);
+  HvDbgPrint("Hypercall page located at %p (physical: 0x%X)", VmbusData->HypercallPage, hypercallAddress.LowPart);
 
   // Configure hypercall MSR.
   msrValue = __readmsr(HV_MSR_HYPERCALL) & HV_MSR_HYPERCALL_RSVD_MASK;
@@ -31,13 +31,13 @@ HvpHypercallInit(
   // Verify hypercalls are enabled.
   msrValue = __readmsr(HV_MSR_HYPERCALL);
   if ((msrValue & HV_MSR_HYPERCALL_ENABLE) == 0) {
-    HvKdPrint("Failed to enable hypercalls");
+    HvDbgPrint("Failed to enable hypercalls");
     MmFreeContiguousMemory(VmbusData->HypercallPage);
     VmbusData->HypercallPage = NULL;
     return STATUS_INVALID_DEVICE_STATE;
   }
 
-  HvKdPrint("Hypercalls enabled");
+  HvDbgPrint("Hypercalls enabled");
   return STATUS_SUCCESS;
 }
 

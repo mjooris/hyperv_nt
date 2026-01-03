@@ -42,11 +42,11 @@ HvpHeartbeatChannelCallback(
       &heartbeatMsgLength
     );
     if (!NT_SUCCESS(ntStatus)) {
-      HvKdPrint("got an error 0x%X", ntStatus);
+      HvDbgPrint("got an error 0x%X", ntStatus);
       return;
     }
 
-    HvKdPrint("Got VMBus packet type %u, length %u, IC type %u", pktHeader.Type, heartbeatMsgLength, heartbeatMsg->Header.Type);
+    HvDbgPrint("Got VMBus packet type %u, length %u, IC type %u", pktHeader.Type, heartbeatMsgLength, heartbeatMsg->Header.Type);
     switch (heartbeatMsg->Header.Type) {
       case HvIcMessageTypeNegotiate:
         ntStatus = HvpIcProcessNegotiateMessage(
@@ -61,12 +61,12 @@ HvpHeartbeatChannelCallback(
         break;
 
       case HvIcMessageTypeHeartbeat:
-        HvKdPrint("Heartbeat sequence %llu", heartbeatMsg->Heartbeat.Sequence);
+        HvDbgPrint("Heartbeat sequence %llu", heartbeatMsg->Heartbeat.Sequence);
         heartbeatMsg->Heartbeat.Sequence++;
         break;
 
       default:
-        HvKdPrint("Unknown heartbeat message type %u", heartbeatMsg->Header.Type);
+        HvDbgPrint("Unknown heartbeat message type %u", heartbeatMsg->Header.Type);
         heartbeatMsg->Header.Result = HV_RESULT_FAILURE;
         break;
     }
@@ -106,7 +106,7 @@ HvpHeartbeatInitialize(
     &channelData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to get channel VMBus device object (0x%X)", ntStatus);
+    HvDbgPrint("Failed to get channel VMBus device object (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -149,7 +149,7 @@ HvpHeartbeatInitialize(
     heartbeatData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to open channel (0x%X)", ntStatus);
+    HvDbgPrint("Failed to open channel (0x%X)", ntStatus);
     return ntStatus;
   }
 

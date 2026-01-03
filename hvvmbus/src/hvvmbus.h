@@ -27,6 +27,10 @@ typedef struct _HVVMBUS_DATA HVVMBUS_DATA, *PHVVMBUS_DATA;
 typedef struct _HVCHANNEL_DATA {
   // Parent VMBus data.
   PHVVMBUS_DATA   VmbusData;
+  // Print general debug messages for the channel.
+  BOOLEAN         DebugPrint;
+  // Print verbose debug messages for the channel.
+  BOOLEAN         DebugVerbosePrint;
 
   // Spin lock.
   KSPIN_LOCK              SpinLock;
@@ -152,6 +156,22 @@ typedef struct _HVVMBUS_DATA {
   KSPIN_LOCK            ChannelMapLock;
 } HVVMBUS_DATA, *PHVVMBUS_DATA;
 
+#if DBG
+#define HvChanDbgPrint(channelData, fmt, ...) { \
+  if (channelData->DebugPrint) { \
+    DbgPrint(__FUNCTION__ "(%u): " fmt "\n", channelData->ChannelId, ##__VA_ARGS__); \
+  } \
+}
+#define HvChanDbgVerbosePrint(channelData, fmt, ...) { \
+  if (channelData->DebugVerbosePrint) { \
+    DbgPrint(__FUNCTION__ "(%u): " fmt "\n", channelData->ChannelId, ##__VA_ARGS__); \
+  } \
+}
+#else
+#define HvChanDbgPrint(channelData, fmt, ...)
+#define HvChanDbgVerbosePrint(channelData, fmt, ...)
+#endif
+
 //
 // Core functions.
 //
@@ -207,6 +227,7 @@ HvpSynicCleanup(
 // Hyper-V util functions.
 //
 
+/// @brief Sets the Hyper-V guest ID with current OS information.
 VOID
 HvpSetGuestId(
   VOID

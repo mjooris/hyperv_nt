@@ -46,13 +46,13 @@ HvpHidChannelCallback(
       &pipeMessageLength
     );
     if (!NT_SUCCESS(ntStatus)) {
-      HvKdPrint("Error reading packet 0x%X", ntStatus);
+      HvDbgPrint("Error reading packet 0x%X", ntStatus);
       return;
     }
 
     // Handle HID message.
     if (pipeMessage->PipeHeader.Type != HvHidPipeMessageTypeData) {
-      HvKdPrint("Invalid pipe message type %u received", pipeMessage->PipeHeader.Type);
+      HvDbgPrint("Invalid pipe message type %u received", pipeMessage->PipeHeader.Type);
       continue;
     }
     
@@ -119,7 +119,7 @@ HvpHidChannelCallback(
         mouseData->ButtonData = inputReport->Wheel;
         if (inputReport->Wheel != 0) {
           mouseData->ButtonFlags |= MOUSE_WHEEL; // TODO need to actually verify wheel functions.
-          HvKdPrint("Wheel change: %d", inputReport->Wheel);
+          HvDbgPrint("Wheel change: %d", inputReport->Wheel);
         }
 
         // Get the callback.
@@ -128,7 +128,7 @@ HvpHidChannelCallback(
         break;
 
       default:
-        HvKdPrint("Unknown HID message type %u, length: 0x%X", pipeMessage->Header.Type, pipeMessage->Header.Length);
+        HvDbgPrint("Unknown HID message type %u, length: 0x%X", pipeMessage->Header.Type, pipeMessage->Header.Length);
         break;
     }
   }
@@ -153,7 +153,7 @@ HvpHidConnect(
     HidData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to open channel (0x%X)", ntStatus);
+    HvDbgPrint("Failed to open channel (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -187,11 +187,11 @@ HvpHidConnect(
     &HidData->ProtocolResponseEventTimeout
   );
   if (ntStatus == STATUS_TIMEOUT) {
-    HvKdPrint("Timed out waiting for protocol response");
+    HvDbgPrint("Timed out waiting for protocol response");
     return ntStatus;
   }
 
-  HvKdPrint("Got HID protocol version %u.%u response status: 0x%X",
+  HvDbgPrint("Got HID protocol version %u.%u response status: 0x%X",
     HidData->ProtocolResponse.Version.Major,
     HidData->ProtocolResponse.Version.Minor,
     HidData->ProtocolResponse.Status
@@ -209,7 +209,7 @@ HvpHidConnect(
     &HidData->InitialDeviceInfoEventTimeout
   );
   if (ntStatus == STATUS_TIMEOUT) {
-    HvKdPrint("Timed out waiting for device info");
+    HvDbgPrint("Timed out waiting for device info");
     return ntStatus;
   }
 
@@ -231,13 +231,13 @@ HvpHidConnect(
     return ntStatus;
   }
 
-  HvKdPrint("Hyper-V Mouse VenID: 0x%04X ProdID: 0x%04X, version 0x%X",
+  HvDbgPrint("Hyper-V Mouse VenID: 0x%04X ProdID: 0x%04X, version 0x%X",
     HidData->InitialDeviceInfo->Info.VendorId,
     HidData->InitialDeviceInfo->Info.ProductId,
     HidData->InitialDeviceInfo->Info.Version
   );
 
-  HvKdPrint("Connected to Hyper-V HID device");
+  HvDbgPrint("Connected to Hyper-V HID device");
   return STATUS_SUCCESS;
 }
 
@@ -319,7 +319,7 @@ HvpHidInitialize(
       &HidData->DeviceObject
     );
     if (NT_SUCCESS(ntStatus)) {
-      HvKdPrint("Created Hyper-V HID device at %ws", deviceName.Buffer);
+      HvDbgPrint("Created Hyper-V HID device at %ws", deviceName.Buffer);
       HidData->DeviceObject->DeviceExtension = HidData;
       break;
     }
@@ -383,7 +383,7 @@ HvHidDispatchInternalDeviceControl(
 
   ntStatus = STATUS_SUCCESS;
 
-  HvKdPrint("I/O control code: 0x%X", irpSp->Parameters.DeviceIoControl.IoControlCode);
+  HvDbgPrint("I/O control code: 0x%X", irpSp->Parameters.DeviceIoControl.IoControlCode);
   switch (irpSp->Parameters.DeviceIoControl.IoControlCode) {
     case IOCTL_INTERNAL_MOUSE_CONNECT:
       // Ensure class driver has not already connected previously.
@@ -470,7 +470,7 @@ DriverEntry(
 
   GUID vmbusMouseId = VMBUS_ID_MOUSE;
 
-  HvKdPrint("Hyper-V HID driver starting");
+  HvDbgPrint("Hyper-V HID driver starting");
 
   // Ensure the driver is running on Hyper-V.
   ntStatus = HvDetectHyperV();
@@ -501,7 +501,7 @@ DriverEntry(
     &hidData->ChannelData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to get HID VMBus channel device object (0x%X)", ntStatus);
+    HvDbgPrint("Failed to get HID VMBus channel device object (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -516,10 +516,10 @@ DriverEntry(
 
   ntStatus = HvpHidInitialize(hidData, RegistryPath);
   if (!NT_SUCCESS(ntStatus)) {
-    HvKdPrint("Failed to init (0x%X)", ntStatus);
+    HvDbgPrint("Failed to init (0x%X)", ntStatus);
     return ntStatus;
   }
 
-  HvKdPrint("Hyper-V HID driver started");
+  HvDbgPrint("Hyper-V HID driver started");
   return STATUS_SUCCESS;
 }

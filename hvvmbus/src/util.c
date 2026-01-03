@@ -19,13 +19,13 @@ HvDetectHyperV(
   int regs[4];
   ULONG maxHvLeaf;
 
-  HvKdPrint("Checking for Hyper-V");
+  HvDbgPrint("Checking for Hyper-V");
 
   // Ensure this is a virtualized platform.
   // NT can run on platforms without CPUID, but just assume it's there.
   __cpuid(regs, CPUID_LEAF_FEATURE);
   if ((regs[REG_ECX] & BIT31) == 0) {
-    HvKdPrint("Not on a hypervisor, features: 0x%X 0x%X 0x%X", regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
+    HvDbgPrint("Not on a hypervisor, features: 0x%X 0x%X 0x%X", regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
     return STATUS_INVALID_PARAMETER;
   }
 
@@ -33,18 +33,18 @@ HvDetectHyperV(
   __cpuid(regs, CPUID_LEAF_HYPERVISOR);
   maxHvLeaf = regs[REG_EAX];
   if (maxHvLeaf < CPUID_LEAF_HV_LIMITS) {
-    HvKdPrint("Not on Hyper-V, max HV leaf: 0x%X", maxHvLeaf);
+    HvDbgPrint("Not on Hyper-V, max HV leaf: 0x%X", maxHvLeaf);
     return STATUS_INVALID_PARAMETER;
   }
   __cpuid(regs, CPUID_LEAF_HV_INTID);
   if (regs[REG_EAX] != CPUID_HV_ID) {
-    HvKdPrint("Not on Hyper-V, HV ID: 0x%X", regs[REG_EAX]);
+    HvDbgPrint("Not on Hyper-V, HV ID: 0x%X", regs[REG_EAX]);
     return STATUS_INVALID_PARAMETER;
   }
 
   // Get Hyper-V version.
   __cpuid(regs, CPUID_LEAF_HV_SYSID);
-  HvKdPrint("Hyper-V version: %d.%d.%d [SP%d]", regs[REG_EBX] >> 16, regs[REG_EBX] & 0xFFFF, regs[REG_EAX], regs[REG_ECX]);
+  HvDbgPrint("Hyper-V version: %d.%d.%d [SP%d]", regs[REG_EBX] >> 16, regs[REG_EBX] & 0xFFFF, regs[REG_EAX], regs[REG_ECX]);
   return STATUS_SUCCESS;
 }
 
@@ -58,11 +58,11 @@ HvGetHyperVFeatures(
 
   // Get Hyper-V features.
   __cpuid(regs, CPUID_LEAF_HV_FEATURE);
-  HvKdPrint("Hyper-V features: 0x%X 0x%X 0x%X 0x%X", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
+  HvDbgPrint("Hyper-V features: 0x%X 0x%X 0x%X 0x%X", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
   __cpuid(regs, CPUID_LEAF_HV_RECOMMENDS);
-  HvKdPrint("Hyper-V recommendations: 0x%X 0x%X 0x%X 0x%X", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
+  HvDbgPrint("Hyper-V recommendations: 0x%X 0x%X 0x%X 0x%X", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX], regs[REG_EDX]);
   __cpuid(regs, CPUID_LEAF_HV_LIMITS);
-  HvKdPrint("Hyper-V limits: %d virtual CPUs, %d logical CPUs, %d interrupts", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX]);
+  HvDbgPrint("Hyper-V limits: %d virtual CPUs, %d logical CPUs, %d interrupts", regs[REG_EAX], regs[REG_EBX], regs[REG_ECX]);
 }
 
 VOID
@@ -74,8 +74,8 @@ HvpSetGuestId(
 
   // Set guest identification MSR. TODO: actually report correct info.
   __writemsr(HV_MSR_GUEST, 0x0000000101000565ULL);
-  HvKdPrint("write guest OS MSR");
+  HvDbgPrint("write guest OS MSR");
 
   msrValue64 = __readmsr(HV_MSR_GUEST);
-  HvKdPrint("Read guest OS MSR long 0x%llX", msrValue64);
+  HvDbgPrint("Read guest OS MSR long 0x%llX", msrValue64);
 }

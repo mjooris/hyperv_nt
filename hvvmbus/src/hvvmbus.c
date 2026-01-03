@@ -20,7 +20,7 @@ HvVmbusDispatchCreateClose(
   IN PIRP Irp
   )
 {
-  HvKdPrint("Create/close IRP: 0x%X", Irp);
+  HvDbgPrint("Create/close IRP: 0x%X", Irp);
 
   // Complete request right away.
   Irp->IoStatus.Status = STATUS_SUCCESS;
@@ -44,7 +44,7 @@ DriverEntry(
   UNICODE_STRING  ntUnicodeString;
   NTSTATUS        ntStatus;
 
-  HvKdPrint("Hyper-V VMBus driver starting");
+  HvDbgPrint("Hyper-V VMBus driver starting");
 
   // Ensure the driver is running on Hyper-V.
   ntStatus = HvDetectHyperV();
@@ -93,6 +93,6 @@ DriverEntry(
     return ntStatus;
   }
 
-  HvKdPrint("Hyper-V VMBus driver started");
+  HvDbgPrint("Hyper-V VMBus driver started");
   return STATUS_SUCCESS;
 }
