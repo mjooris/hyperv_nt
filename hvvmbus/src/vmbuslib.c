@@ -81,6 +81,18 @@ HvVmbusGetNextChannelData(
 }
 
 HYPERV_API
+VOID
+HvVmbusChannelSetDebug(
+  IN OUT PHVCHANNEL_DATA  ChannelData,
+  IN     BOOLEAN          DebugPrint,
+  IN     BOOLEAN          DebugVerbosePrint
+  )
+{
+  ChannelData->DebugPrint        = DebugPrint;
+  ChannelData->DebugVerbosePrint = DebugVerbosePrint;
+}
+
+HYPERV_API
 NTSTATUS
 HvVmbusChannelOpen(
   IN OUT PHVCHANNEL_DATA      ChannelData,

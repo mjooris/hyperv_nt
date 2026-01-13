@@ -83,7 +83,7 @@ typedef enum {
   VmbusMessageTypeOpenChannelResponse     = 6,
   VmbusMessageTypeCloseChannel            = 7,
   VmbusMessageTypeCreateGpadl             = 8,
-  VmbusMessageTypeCreateGpadlAdditional   = 9,
+  VmbusMessageTypeCreateGpadlPages        = 9,
   VmbusMessageTypeCreateGpadlResponse     = 10,
   VmbusMessageTypeTeardownGpadl           = 11,
   VmbusMessageTypeTeardownGpadlResponse   = 12,
@@ -251,6 +251,26 @@ typedef struct {
 } VMBUS_MESSAGE_CREATE_GPADL, *PVMBUS_MESSAGE_CREATE_GPADL;
 #define VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS \
   ((HYPERCALL_MAX_DATA_SIZE - sizeof (VMBUS_MESSAGE_CREATE_GPADL)) / sizeof (ULARGE_INTEGER))
+
+//
+// VmbusMessageTypeCreateGpadlPages
+//
+// Sent from the guest to the Hyper-V host when creating a new
+//   Guest Physical Address Descriptor List (GPADL). One or more are sent if there
+//   are more pages than can fit in VmbusMessageTypeCreateGpadl.
+//
+typedef struct {
+  VMBUS_MESSAGE_HEADER Header;
+
+  // GPADL message number.
+  ULONG           MessageNumber;
+  // Guest-specified ID identifying this GPADL.
+  ULONG           GpadlId;
+  // Array of page numbers encompassing the range.
+  ULARGE_INTEGER  Pfns[];
+} VMBUS_MESSAGE_CREATE_GPADL_PAGES, *PVMBUS_MESSAGE_CREATE_GPADL_PAGES;
+#define VMBUS_MESSAGE_CREATE_GPADL_PAGES_MAX_PFNS \
+  ((HYPERCALL_MAX_DATA_SIZE - sizeof (VMBUS_MESSAGE_CREATE_GPADL_PAGES)) / sizeof (ULARGE_INTEGER))
 
 //
 // VmbusMessageTypeCreateGpadlResponse

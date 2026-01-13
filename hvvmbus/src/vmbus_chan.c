@@ -162,12 +162,16 @@ HvpVmbusCreateGpadl(
      OUT PULONG           GpadlId
   )
 {
+  PVOID                             msgBuffer;
+  PVMBUS_MESSAGE_CREATE_GPADL       createGpadlMsg;
+  PVMBUS_MESSAGE_CREATE_GPADL_PAGES createGpadlPagesMsg;
+
   PHVVMBUS_DATA               vmbusData;
-  PVMBUS_MESSAGE_CREATE_GPADL createGpadlMsg;
-  ULONG                       createGpadlMsgSize;
+  ULONG                       msgSize;
   ULONG                       pfnRangeLength;
+  ULONG                       pagesRemaining;
   ULONG                       pageCount;
-  ULONG                       createGpadlMsgPageCount;
+  ULONG                       pageMsgCount;
   PHYSICAL_ADDRESS            physAddress;
   ULARGE_INTEGER              physPageIndex;
   BOOLEAN                     multipleMessages;
@@ -192,6 +196,14 @@ HvpVmbusCreateGpadl(
   }
   *GpadlId = HvpVmbusGetNextGpadlId(vmbusData);
 
+  // Allocate temporary buffer for messages.
+  msgBuffer = ExAllocatePool(NonPagedPool, HYPERCALL_MAX_DATA_SIZE);
+  if (msgBuffer == NULL) {
+    MmFreeContiguousMemory(*Buffer);
+    *Buffer = NULL;
+    return STATUS_INSUFFICIENT_RESOURCES;
+  }
+
   // Determine if multiple messages are required.
   // For small requests, only a single creation message is needed.
   // For larger requests, a creation message + one or more additional messages are needed.
@@ -200,15 +212,10 @@ HvpVmbusCreateGpadl(
     *GpadlId, pageCount, *Buffer, multipleMessages);
 
   // Create the GPADL creation message.
-  createGpadlMsgPageCount = multipleMessages ? VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS : pageCount;
-  createGpadlMsgSize = sizeof (*createGpadlMsg) + (sizeof (ULARGE_INTEGER) * createGpadlMsgPageCount);
-  createGpadlMsg = (PVMBUS_MESSAGE_CREATE_GPADL) ExAllocatePool(NonPagedPool, createGpadlMsgSize);
-  if (createGpadlMsg == NULL) {
-    MmFreeContiguousMemory(*Buffer);
-    *Buffer = NULL;
-    return STATUS_INSUFFICIENT_RESOURCES;
-  }
+  pageMsgCount = multipleMessages ? VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS : pageCount;
+  msgSize = sizeof (*createGpadlMsg) + (sizeof (ULARGE_INTEGER) * pageMsgCount);
 
+  createGpadlMsg = (PVMBUS_MESSAGE_CREATE_GPADL) msgBuffer;
   createGpadlMsg->Header.MessageType    = VmbusMessageTypeCreateGpadl;
   createGpadlMsg->ChannelId             = ChannelData->ChannelId;
   createGpadlMsg->GpadlId               = *GpadlId;
@@ -219,26 +226,58 @@ HvpVmbusCreateGpadl(
 
   physAddress = MmGetPhysicalAddress(*Buffer);
   physPageIndex.QuadPart = physAddress.LowPart >> PAGE_SHIFT; //(ULONGLONG) (LiShr(physAddress, PAGE_SHIFT)).QuadPart;// (ULONGLONG)(physAddress.QuadPart >> PAGE_SHIFT);
-  for (ULONG i = 0; i < createGpadlMsgPageCount; i++) {
+  for (ULONG i = 0; i < pageMsgCount; i++) {
     createGpadlMsg->Range.Pfns[i] = physPageIndex;
     physPageIndex.QuadPart++;
   }
 
   // Send the creation message.
-  ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlMsg, createGpadlMsgSize);
+  ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlMsg, msgSize);
   if (!NT_SUCCESS(ntStatus)) {
-    ExFreePool(createGpadlMsg);
+    ExFreePool(msgBuffer);
     MmFreeContiguousMemory(*Buffer);
     *Buffer = NULL;
     return ntStatus;
   }
 
-  ExFreePool(createGpadlMsg);
-
+  // If required, send the remainder GPADL body messages.
   if (multipleMessages) {
-    // TODO.
+    pagesRemaining = pageCount - pageMsgCount;
+    while (pagesRemaining > 0) {
+      if (pagesRemaining > VMBUS_MESSAGE_CREATE_GPADL_PAGES_MAX_PFNS) {
+        pageMsgCount = VMBUS_MESSAGE_CREATE_GPADL_PAGES_MAX_PFNS;
+      } else {
+        pageMsgCount = pagesRemaining;
+      }
+
+      // Create the next GPADL pages message.
+      msgSize = sizeof (*createGpadlPagesMsg) + (sizeof (ULARGE_INTEGER) * pageMsgCount);
+      createGpadlPagesMsg = (PVMBUS_MESSAGE_CREATE_GPADL_PAGES) msgBuffer;
+      createGpadlPagesMsg->Header.MessageType   = VmbusMessageTypeCreateGpadlPages;
+      createGpadlPagesMsg->GpadlId              = *GpadlId;
+
+      for (ULONG i = 0; i < pageMsgCount; i++) {
+        createGpadlPagesMsg->Pfns[i] = physPageIndex;
+        physPageIndex.QuadPart++;
+      }
+
+      // Send the next message.
+      ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlPagesMsg, msgSize);
+      if (!NT_SUCCESS(ntStatus)) {
+        ExFreePool(msgBuffer);
+        MmFreeContiguousMemory(*Buffer);
+        *Buffer = NULL;
+        return ntStatus;
+      }
+
+      pagesRemaining -= pageMsgCount;
+      HvChanDbgPrint(ChannelData, "Sent %u pages for GPADL ID 0x%X, %u remaining", pageMsgCount, *GpadlId, pagesRemaining);
+    }
   }
 
+  ExFreePool(msgBuffer);
+
+  // Wait for the creation response to be received.
   ntStatus = KeWaitForSingleObject(
     &vmbusData->CreateGpadlResponseEvent,
     Executive,
