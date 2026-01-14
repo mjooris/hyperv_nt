@@ -27,10 +27,8 @@ typedef struct _HVVMBUS_DATA HVVMBUS_DATA, *PHVVMBUS_DATA;
 typedef struct _HVCHANNEL_DATA {
   // Parent VMBus data.
   PHVVMBUS_DATA   VmbusData;
-  // Print general debug messages for the channel.
-  BOOLEAN         DebugPrint;
-  // Print verbose debug messages for the channel.
-  BOOLEAN         DebugVerbosePrint;
+  // Debug message level.
+  BOOLEAN         DebugLevel;
 
   // Spin lock.
   KSPIN_LOCK              SpinLock;
@@ -67,10 +65,14 @@ typedef struct _HVCHANNEL_DATA {
   PVMBUS_RING_BUFFER  TxRing;
   // TX ring buffer length.
   ULONG               TxRingLength;
+  // TX ring spinlock.
+  KSPIN_LOCK          TxRingLock;
   // RX ring buffer pointer.
   PVMBUS_RING_BUFFER  RxRing;
   // RX ring buffer length.
   ULONG               RxRingLength;
+  // RX ring spinlock.
+  KSPIN_LOCK          RxRingLock;
 } HVCHANNEL_DATA, *PHVCHANNEL_DATA;
 
 //
@@ -157,19 +159,13 @@ typedef struct _HVVMBUS_DATA {
 } HVVMBUS_DATA, *PHVVMBUS_DATA;
 
 #if DBG
-#define HvChanDbgPrint(channelData, fmt, ...) { \
-  if (channelData->DebugPrint) { \
-    DbgPrint(__FUNCTION__ "(%u): " fmt "\n", channelData->ChannelId, ##__VA_ARGS__); \
-  } \
-}
-#define HvChanDbgVerbosePrint(channelData, fmt, ...) { \
-  if (channelData->DebugVerbosePrint) { \
+#define HvChanDbgPrint(channelData, level, fmt, ...) { \
+  if ((level == 0) || (channelData->DebugLevel & level)) { \
     DbgPrint(__FUNCTION__ "(%u): " fmt "\n", channelData->ChannelId, ##__VA_ARGS__); \
   } \
 }
 #else
-#define HvChanDbgPrint(channelData, fmt, ...)
-#define HvChanDbgVerbosePrint(channelData, fmt, ...)
+#define HvChanDbgPrint(channelData, level, fmt, ...)
 #endif
 
 //
@@ -237,14 +233,31 @@ HvpSetGuestId(
 // Hyper-V VMBus functions.
 //
 
-VOID
-HvpVmbusMessageDpc(
-  IN PKDPC Dpc,
-  IN PHVVMBUS_DATA VmbusData,
-  IN PVOID SystemArgument1,
-  IN PVOID SystemArgument2
+/// @brief Returns a pointer to the VMBus driver context.
+/// @param DeviceObject A pointer to the VMBus device object.
+/// @return A pointer to the VMBus driver context.
+PHVVMBUS_DATA
+HvpVmbusGetVmbusData(
+  IN PDEVICE_OBJECT DeviceObject
   );
 
+/// @brief DPC function handling all pending VMBus management messages.
+///        This function runs at IRQL DISPATCH_LEVEL.
+/// @param Dpc A pointer to the DPC object used to invoke this routine.
+/// @param VmbusData A pointer to the VMBus driver context.
+/// @param SystemArgument1 Not used.
+/// @param SystemArgument2 Not used.
+VOID
+HvpVmbusMessageDpc(
+  IN PKDPC          Dpc,
+  IN PHVVMBUS_DATA  VmbusData,
+  IN PVOID          SystemArgument1,
+  IN PVOID          SystemArgument2
+  );
+
+/// @brief Returns the next available GPADL ID.
+/// @param VmbusData A pointer to the VMBus driver context.
+/// @return The next available GPADL ID.
 ULONG
 HvpVmbusGetNextGpadlId(
   IN OUT PHVVMBUS_DATA VmbusData
@@ -252,7 +265,7 @@ HvpVmbusGetNextGpadlId(
 
 NTSTATUS
 HvpVmbusSendMessage(
-  IN PHVVMBUS_DATA    VmbusData,
+  IN PHVVMBUS_DATA  VmbusData,
   IN PVMBUS_MESSAGE VmbusMessage
   );
 
@@ -280,8 +293,43 @@ HvpVmbusInit(
   );
 
 //
-// VMBus channel functions.
+// VMBus channel private functions.
 //
+
+/// @brief Returns the number of bytes currently unread in the RX ring buffer.
+/// @param ChannelData A pointer to the VMBus channel data.
+/// @return The number of bytes currently unread in the RX ring buffer.
+inline
+ULONG
+HviVmbusChannelGetRxAvailable(
+  IN PHVCHANNEL_DATA  ChannelData
+  )
+{
+  ULONG readIndex = ChannelData->RxRing->ReadIndex;
+  ULONG writeIndex = ChannelData->RxRing->WriteIndex;
+
+  return ChannelData->RxRingLength -
+    ((writeIndex >= readIndex)
+    ? (ChannelData->RxRingLength - (writeIndex - readIndex))
+    : (readIndex - writeIndex));
+}
+
+/// @brief Returns the number of bytes remaining in the TX ring buffer.
+/// @param ChannelData A pointer to the VMBus channel data.
+/// @return The number of bytes remaining in the TX ring buffer.
+inline
+ULONG
+HviVmbusChannelGetTxAvailable(
+  IN PHVCHANNEL_DATA  ChannelData
+  )
+{
+  ULONG readIndex = ChannelData->TxRing->ReadIndex;
+  ULONG writeIndex = ChannelData->TxRing->WriteIndex;
+
+  return ((writeIndex >= readIndex)
+    ? (ChannelData->TxRingLength - (writeIndex - readIndex))
+    : (readIndex - writeIndex));
+}
 
 /// @brief DPC subfunction adding a new channel in response to channel offers.
 ///        This function runs at IRQL DISPATCH_LEVEL.
@@ -330,14 +378,6 @@ HvpVmbusRequestChannels(
   IN PHVVMBUS_DATA  VmbusData
   );
 
-NTSTATUS
-HvpVmbusCreateGpadl(
-  IN OUT PHVCHANNEL_DATA  ChannelData,
-  IN     ULONG            Length,
-     OUT PVOID            *Buffer,
-     OUT PULONG           GpadlId
-  );
-
 /// @brief Signals Hyper-V indicating new data
 ///        is available in the transmit ring on the specified channel.
 /// @param ChannelData A pointer to the VMBus channel data.
@@ -369,7 +409,7 @@ HvpVmbusChannelReadRxRing(
 /// @return The new read index into the receive ring buffer.
 inline
 ULONG
-HvpVmbusChannelSeekRxRing(
+HviVmbusChannelSeekRxRing(
   IN PHVCHANNEL_DATA  ChannelData,
   IN ULONG            ReadIndex,
   IN ULONG            ReadLength
@@ -403,18 +443,6 @@ HvpVmbusChannelZeroTxRing(
   IN PHVCHANNEL_DATA  ChannelData,
   IN ULONG            WriteIndex,
   IN ULONG            Length
-  );
-
-//
-// VMBus library internal functions.
-//
-
-/// @brief Returns a pointer to the VMBus driver context.
-/// @param DeviceObject A pointer to the VMBus device object.
-/// @return A pointer to the VMBus driver context.
-PHVVMBUS_DATA
-HvpVmbusGetVmbusData(
-  IN PDEVICE_OBJECT DeviceObject
   );
 
 #endif

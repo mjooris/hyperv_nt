@@ -8,8 +8,6 @@
 #ifndef _HV_HYPERV_
 #define _HV_HYPERV_
 
-#include <ntdef.h>
-
 #pragma pack(push, 1)
 
 //

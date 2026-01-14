@@ -1,0 +1,330 @@
+//
+// vmbus_priv.c
+// Hyper-V VMBus driver for Windows NT
+//
+// VMBus private functions
+//
+// Copyright © 2026 John Davis. All rights reserved.
+//
+
+#include <stdio.h>
+#include "hvvmbus.h"
+
+static const VMBUS_VERSION mVmbusVersions[] = {
+  VMBUS_VERSION_WS2008R2,
+  VMBUS_VERSION_WS2008
+};
+
+static const ULONG mVmbusMessageSizes[VmbusMessageTypeMax] = {
+  0, // VmbusMessageTypeInvalid
+  sizeof (VMBUS_MESSAGE_CHANNEL_OFFER), // VmbusMessageTypeChannelOffer
+  sizeof (VMBUS_MESSAGE_RESCIND_CHANNEL_OFFER), // VmbusMessageTypeRescindChannelOffer
+  sizeof (VMBUS_MESSAGE_REQUEST_CHANNELS), // VmbusMessageTypeRequestChannels
+  sizeof (VMBUS_MESSAGE_REQUEST_CHANNELS_DONE), // VmbusMessageTypeRequestChannelsDone
+  sizeof (VMBUS_MESSAGE_OPEN_CHANNEL), // VmbusMessageTypeOpenChannel
+  sizeof (VMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE), // VmbusMessageTypeOpenChannelResponse
+  sizeof (VMBUS_MESSAGE_CLOSE_CHANNEL), // VmbusMessageTypeCloseChannel
+  0, // VmbusMessageTypeGpadlHeader
+  0, // VmbusMessageTypeGpadlBody
+  sizeof (VMBUS_MESSAGE_CREATE_GPADL_RESPONSE), // VmbusMessageTypeGpadlCreated
+  0, // VmbusMessageTypeGpadlTeardown
+  0, // VmbusMessageTypeGpadlTeardownResponse
+  sizeof (VMBUS_MESSAGE_FREE_CHANNEL), // VmbusMessageTypeFreeChannel
+  sizeof (VMBUS_MESSAGE_CONNECT), // VmbusMessageTypeConnect
+  sizeof (VMBUS_MESSAGE_CONNECT_RESPONSE), // VmbusMessageTypeConnectResponse
+  sizeof (VMBUS_MESSAGE_DISCONNECT), // VmbusMessageTypeDisconnect
+  0, // VmbusMessageTypeDisconnectResponse
+  0, // VmbusMessageTypeModifyChannel
+  0, // VmbusMessageTypeModifyChannelResponse
+};
+
+PHVVMBUS_DATA
+HvpVmbusGetVmbusData(
+  IN PDEVICE_OBJECT DeviceObject
+  )
+{
+  if (DeviceObject->DeviceType != FILE_DEVICE_HVVMBUS) {
+    return NULL;
+  }
+  return (PHVVMBUS_DATA) DeviceObject->DeviceExtension;
+}
+
+VOID
+HvpVmbusMessageDpc(
+  IN PKDPC          Dpc,
+  IN PHVVMBUS_DATA  VmbusData,
+  IN PVOID          SystemArgument1,
+  IN PVOID          SystemArgument2
+  )
+{
+  PHV_MESSAGE     hvMessage;
+  PVMBUS_MESSAGE  vmbusMessage;
+
+  // Get incoming message for VMBus.
+  hvMessage = &VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE];
+  if ((hvMessage->MessageType != HvMessageTypeChannel) || (hvMessage->PayloadSize < sizeof (vmbusMessage->Header))) {
+    HvDbgPrint("Received invalid Hyper-V message type %u: %u bytes", hvMessage->MessageType, hvMessage->PayloadSize);
+    HvpSynicEom(VmbusData);
+    return;
+  }
+
+  vmbusMessage = (PVMBUS_MESSAGE) hvMessage->Data;
+  if ((vmbusMessage->Header.MessageType > VmbusMessageTypeMax) || (hvMessage->PayloadSize < mVmbusMessageSizes[vmbusMessage->Header.MessageType])) {
+    HvDbgPrint("Received invalid VMBus message size %u bytes for type %u, should be %u bytes",
+      hvMessage->PayloadSize, vmbusMessage->Header.MessageType,
+      mVmbusMessageSizes[vmbusMessage->Header.MessageType]
+    );
+    HvpSynicEom(VmbusData);
+    return;
+  }
+
+  HvDbgPrint("Received new VMBus message type %u, length: %u bytes", vmbusMessage->Header.MessageType, hvMessage->PayloadSize);
+  switch (vmbusMessage->Header.MessageType) {
+    case VmbusMessageTypeChannelOffer:
+      HvpVmbusChannelOfferDpc(Dpc, VmbusData, &vmbusMessage->ChannelOffer);
+      break;
+
+    case VmbusMessageTypeRescindChannelOffer:
+      HvpVmbusRescindChannelOfferDpc(Dpc, VmbusData, &vmbusMessage->RescindChannelOffer);
+      break;
+
+    case VmbusMessageTypeOpenChannelResponse:
+      RtlCopyMemory(&VmbusData->OpenChannelResponse, vmbusMessage, sizeof (VmbusData->OpenChannelResponse));
+      KeSetEvent(&VmbusData->OpenChannelResponseEvent, (KPRIORITY) 0, FALSE);
+      break;
+
+    case VmbusMessageTypeCreateGpadlResponse:
+      RtlCopyMemory(&VmbusData->CreateGpadlResponse, vmbusMessage, sizeof (VmbusData->CreateGpadlResponse));
+      KeSetEvent(&VmbusData->CreateGpadlResponseEvent, (KPRIORITY) 0, FALSE);
+      break;
+
+    case VmbusMessageTypeRequestChannelsDone:
+      KeSetEvent(&VmbusData->RequestChannelsEvent, (KPRIORITY) 0, FALSE);
+      break;
+
+    case VmbusMessageTypeConnectResponse:
+      RtlCopyMemory(&VmbusData->ConnectResponse, vmbusMessage, sizeof (VmbusData->ConnectResponse));
+      KeSetEvent(&VmbusData->ConnectResponseEvent, (KPRIORITY) 0, FALSE);
+      break;
+
+    default:
+      HvDbgPrint("Received unexpected VMBus message type %u", vmbusMessage->Header.MessageType);
+      break;
+  }
+
+  HvpSynicEom(VmbusData);
+}
+
+ULONG
+HvpVmbusGetNextGpadlId(
+  IN OUT PHVVMBUS_DATA VmbusData
+  )
+{
+  do {
+    // Get next ID. TODO: Possible that this does eventually wraparound.
+    InterlockedIncrement(&VmbusData->CurrentGpadlId);
+  } while (VmbusData->CurrentGpadlId == VMBUS_GPADL_NULL);
+
+  return VmbusData->CurrentGpadlId;
+}
+
+NTSTATUS
+HvpVmbusSendMessage(
+  IN PHVVMBUS_DATA  VmbusData,
+  IN PVMBUS_MESSAGE VmbusMessage
+  )
+{
+  if (VmbusMessage->Header.MessageType >= VmbusMessageTypeMax) {
+    return STATUS_INVALID_PARAMETER;
+  }
+  return HvpVmbusSendMessageWithSize(VmbusData, VmbusMessage, mVmbusMessageSizes[VmbusMessage->Header.MessageType]);
+}
+
+NTSTATUS
+HvpVmbusSendMessageWithSize(
+  IN PHVVMBUS_DATA  VmbusData,
+  IN PVMBUS_MESSAGE VmbusMessage,
+  IN ULONG          VmbusMessageSize
+  )
+{
+  BOOLEAN         hypercallCompleted;
+  HYPERCALLSTATUS hypercallStatus;
+  NTSTATUS        ntStatus;
+
+  VmbusData->PostMessage->ConnectionId = 1; // TODO can be dynamic
+  VmbusData->PostMessage->MessageType  = HypercallMessageTypeChannel;
+  VmbusData->PostMessage->PayloadSize  = VmbusMessageSize;
+  RtlCopyMemory(VmbusData->PostMessage->Message, VmbusMessage, VmbusMessageSize);
+
+  //HvDbgPrint("Post to conn 0x%X, type 0x%X, %u bytes", VmbusData->PostMessage->ConnectionId,
+  //  VmbusData->PostMessage->MessageType, VmbusData->PostMessage->PayloadSize);
+
+  // Multiple hypercalls may fail due to lack of resources on the host
+  //   side, just try again if that happens.
+  hypercallCompleted = FALSE;
+  for (int i = 0; i < HYPERCALL_RETRY_COUNT; i++) {
+    hypercallStatus = HvpHypercallPostMessage(VmbusData, VmbusData->PostMessageAddress);
+    switch (hypercallStatus) {
+      case HYPERCALL_STATUS_SUCCESS:
+        ntStatus = STATUS_SUCCESS;
+        hypercallCompleted = TRUE;
+        break;
+
+      case HYPERCALL_STATUS_INSUFFICIENT_MEMORY:
+      case HYPERCALL_STATUS_INSUFFICIENT_BUFFERS:
+        ntStatus = STATUS_INSUFFICIENT_RESOURCES;
+        break;
+
+      default:
+        ntStatus = STATUS_IO_DEVICE_ERROR;
+        hypercallCompleted = TRUE;
+        break;
+    }
+
+    if (hypercallCompleted) {
+      break;
+    }
+    KeStallExecutionProcessor(10);
+  }
+
+  if (!NT_SUCCESS(ntStatus)) {
+    HvDbgPrint("Post of VMBus message type %u failed with hypercall status: 0x%X",
+      VmbusMessage->Header.MessageType, hypercallStatus);
+  }
+
+  return ntStatus;
+}
+
+NTSTATUS
+HvpVmbusNegotiateConnection(
+  IN PHVVMBUS_DATA VmbusData,
+  IN VMBUS_VERSION Version
+  )
+{
+  VMBUS_MESSAGE_CONNECT connectMsg;
+  NTSTATUS              ntStatus;
+
+  connectMsg.Header.MessageType = VmbusMessageTypeConnect;
+  connectMsg.TargetProcessor    = 0;
+  connectMsg.ProtocolVersion    = Version;
+  connectMsg.EventFlagsAddress  = MmGetPhysicalAddress(VmbusData->VmbusEventFlagsPage);
+  connectMsg.Monitor1Address    = MmGetPhysicalAddress(VmbusData->VmbusMonitorPage1);
+  connectMsg.Monitor2Address    = MmGetPhysicalAddress(VmbusData->VmbusMonitorPage2);
+
+  // Send connection request to VMBus.
+  ntStatus = HvpVmbusSendMessage(VmbusData, (PVMBUS_MESSAGE) &connectMsg);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
+  }
+
+  // Wait for VMBus connection response.
+  ntStatus = KeWaitForSingleObject(
+    &VmbusData->ConnectResponseEvent,
+    Executive,
+    KernelMode,
+    FALSE,
+    &VmbusData->ConnectResponseTimeout
+  );
+  if (ntStatus == STATUS_TIMEOUT) {
+    return ntStatus;
+  }
+
+  return (VmbusData->ConnectResponse.Supported) ? STATUS_SUCCESS : STATUS_NOT_SUPPORTED;
+}
+
+NTSTATUS
+HvpVmbusConnect(
+  IN OUT PHVVMBUS_DATA VmbusData
+  )
+{
+  VMBUS_VERSION  vmbusVersion2008   = VMBUS_VERSION_WS2008;
+  VMBUS_VERSION  vmbusVersion2008R2 = VMBUS_VERSION_WS2008R2;
+  NTSTATUS       ntStatus;
+
+  for (int i = 0; i < ARRAYSIZE(mVmbusVersions); i++) {
+    HvDbgPrint("Attempting connection with VMBus version %u.%u", mVmbusVersions[i].Major, mVmbusVersions[i].Minor);
+    ntStatus = HvpVmbusNegotiateConnection(VmbusData, mVmbusVersions[i]);
+    if (NT_SUCCESS(ntStatus)) {
+      VmbusData->VmbusVersion = mVmbusVersions[i];
+
+      VmbusData->UseLegacyEventFlags = (
+        ((VmbusData->VmbusVersion.Major == vmbusVersion2008.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008.Minor)) || 
+        ((VmbusData->VmbusVersion.Major == vmbusVersion2008R2.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008R2.Minor))
+      );
+      HvDbgPrint("Connected to VMBus version %u.%u", VmbusData->VmbusVersion.Major, VmbusData->VmbusVersion.Minor);
+      break;
+    }
+
+    HvDbgPrint("Failed connection with status 0x%X", ntStatus);
+    if (ntStatus != STATUS_NOT_SUPPORTED) {
+      break;
+    }
+  }
+
+  return ntStatus;
+}
+
+NTSTATUS
+HvpVmbusInit(
+  IN OUT PHVVMBUS_DATA VmbusData
+  )
+{
+  NTSTATUS ntStatus;
+
+  // Allocate data for post message hypercall.
+  VmbusData->PostMessage = MmAllocateContiguousMemory(sizeof (HYPERCALL_POST_MESSAGE_PARAMS), gMaxDmaAddr);
+  if (VmbusData->PostMessage == NULL) {
+    return STATUS_INSUFFICIENT_RESOURCES;
+  }
+  VmbusData->PostMessageAddress = MmGetPhysicalAddress(VmbusData->PostMessage);
+  HvDbgPrint("VMBus post message data located at %p, physical: 0x%X", VmbusData->PostMessage, VmbusData->PostMessageAddress);
+
+  VmbusData->VmbusEventFlagsPage = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
+  VmbusData->VmbusMonitorPage1 = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
+  VmbusData->VmbusMonitorPage2 = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
+
+  VmbusData->VmbusRxEventFlags = (PHV_SYNIC_EVENT_FLAGS) VmbusData->VmbusEventFlagsPage;
+  VmbusData->VmbusTxEventFlags = (PHV_SYNIC_EVENT_FLAGS) (((PUCHAR) VmbusData->VmbusEventFlagsPage) + (PAGE_SIZE / 2));
+
+  VmbusData->CurrentGpadlId = VMBUS_GPADL_NULL;
+
+  // Setup locks.
+  KeInitializeSpinLock(&VmbusData->ChannelMapLock);
+
+  // Setup DPCs.
+  KeInitializeDpc(&VmbusData->MessageDpc, (PKDEFERRED_ROUTINE) HvpVmbusMessageDpc, VmbusData);
+
+  // Setup various events for synchronous VMBus activities.
+  VmbusData->RequestChannelsTimeout.QuadPart = VMBUS_TIMEOUT;
+  VmbusData->OpenChannelResponseTimeout.QuadPart = VMBUS_TIMEOUT;
+  VmbusData->CreateGpadlResponseTimeout.QuadPart = VMBUS_TIMEOUT;
+  VmbusData->ConnectResponseTimeout.QuadPart = VMBUS_TIMEOUT;
+
+  KeInitializeEvent(&VmbusData->RequestChannelsEvent, SynchronizationEvent, FALSE);
+  KeInitializeEvent(&VmbusData->OpenChannelResponseEvent, SynchronizationEvent, FALSE);
+  KeInitializeEvent(&VmbusData->CreateGpadlResponseEvent, SynchronizationEvent, FALSE);
+  KeInitializeEvent(&VmbusData->ConnectResponseEvent, SynchronizationEvent, FALSE);
+
+  // Clear all channel data.
+  RtlZeroMemory(VmbusData->ChannelMap, sizeof (VmbusData->ChannelMap));
+
+  // Initialize the SynIC and enable interrupts.
+  ntStatus = HvpSynicInit(VmbusData);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
+  }
+
+  // Establish a connection to the VMBus.
+  ntStatus = HvpVmbusConnect(VmbusData);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
+  }
+
+  // Request all current channels.
+  ntStatus = HvpVmbusRequestChannels(VmbusData);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
+  }
+
+  return STATUS_SUCCESS;
+}

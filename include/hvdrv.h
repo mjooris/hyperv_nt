@@ -8,7 +8,6 @@
 #ifndef _HV_DRV_
 #define _HV_DRV_
 
-#include <ntdef.h>
 #include "vmbus.h"
 
 #define BIT0  (1<<0)
@@ -133,6 +132,14 @@ typedef struct _HVCHANNEL_DATA HVCHANNEL_DATA, *PHVCHANNEL_DATA;
 typedef void (*PHVCHANNEL_CALLBACK)(PHVCHANNEL_DATA ChannelData, PVOID Context);
 
 //
+// VMBus channel debug levels.
+//
+#define HVCHANNEL_DEBUG_MGMT      BIT0
+#define HVCHANNEL_DEBUG_GPADL     BIT1
+#define HVCHANNEL_DEBUG_MSG       BIT2
+#define HVCHANNEL_DEBUG_MSG_WRAP  BIT3
+
+//
 // Hyper-V util functions.
 //
 
@@ -182,8 +189,7 @@ HYPERV_API
 VOID
 HvVmbusChannelSetDebug(
   IN OUT PHVCHANNEL_DATA  ChannelData,
-  IN     BOOLEAN          DebugPrint,
-  IN     BOOLEAN          DebugVerbosePrint
+  IN     ULONG            DebugLevel
   );
 
 HYPERV_API
@@ -196,26 +202,37 @@ HvVmbusChannelOpen(
   IN     PVOID                CallbackContext OPTIONAL
   );
 
-/// @brief Gets the next available packet in a VMBus channel's receive buffer.
+/// @brief Creates and configures a GPADL buffer for a VMBus channel.
 /// @param ChannelData A pointer to the VMBus channel data.
-/// @param Type A pointer to place the packet type into. This parameter can be NULL.
-/// @param HeaderLength A pointer to place the packet header length into. This parameter can be NULL.
-/// @param DataLength A pointer to place the packet data length into. This parameter can be NULL.
+/// @param Length The desired length of the buffer.
+/// @param Buffer A pointer to place the buffer pointer into.
+/// @param GpadlId A pointer to place the GPADL ID into.
 /// @return A status code indicating the function result.
 HYPERV_API
 NTSTATUS
-HvVmbusChannelGetAvailablePacket(
-  IN  PHVCHANNEL_DATA     ChannelData,
-  OUT PVMBUS_PACKET_TYPE  Type OPTIONAL,
-  OUT PULONG              HeaderLength OPTIONAL,
-  OUT PULONG              DataLength OPTIONAL
+HvVmbusChannelCreateGpadl(
+  IN OUT PHVCHANNEL_DATA  ChannelData,
+  IN     ULONG            Length,
+     OUT PVOID            *Buffer,
+     OUT PULONG           GpadlId
+  );
+
+/// @brief 
+/// @param ChannelData 
+/// @param Buffer 
+/// @param Length 
+/// @return 
+HYPERV_API
+NTSTATUS
+HvVmbusChannelPeekPacket(
+  IN     PHVCHANNEL_DATA  ChannelData,
+  IN OUT PVOID            Buffer,
+  IN     ULONG            Length
   );
 
 /// @brief Reads the next available packet from a VMBus channel's receive buffer.
 /// @param ChannelData A pointer to the VMBus channel data.
 /// @param Header A pointer representing a buffer to read the packet header into. This parameter can be NULL.
-/// @param HeaderLength A pointer to the length of Header. If HeaderLength is larger than the actual header length,
-///                     the actual header length is returned. This parameter can be NULL.
 /// @param Buffer A pointer representing a buffer to read the packet data into.
 /// @param Length A pointer representing the length of Buffer. If Length is larger than the actual data length,
 ///               the actual data length is returned.
@@ -223,11 +240,10 @@ HvVmbusChannelGetAvailablePacket(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelReadPacket(
-  IN     PHVCHANNEL_DATA  ChannelData,
-  IN OUT PVOID            Header OPTIONAL,
-  IN OUT PULONG           HeaderLength OPTIONAL,
-  IN OUT PVOID            Buffer,
-  IN OUT PULONG           Length
+  IN     PHVCHANNEL_DATA      ChannelData,
+  IN OUT PVMBUS_PACKET_HEADER Header OPTIONAL,
+  IN OUT PVOID                Data,
+  IN OUT PULONG               Length
   );
 
 HYPERV_API

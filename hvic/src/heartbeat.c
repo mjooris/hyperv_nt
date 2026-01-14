@@ -19,7 +19,6 @@ HvpHeartbeatChannelCallback(
   )
 {
   VMBUS_PACKET_HEADER       pktHeader;
-  ULONG                     pktHeaderLength;
   PHV_IC_MESSAGE_HEARTBEAT  heartbeatMsg;
   ULONG                     heartbeatMsgLength;
   NTSTATUS                  ntStatus;
@@ -27,23 +26,23 @@ HvpHeartbeatChannelCallback(
   //
   // Handle pending packets.
   //
-  while (NT_SUCCESS(HvVmbusChannelGetAvailablePacket(ChannelData, NULL, NULL, NULL))) {
+  while (TRUE) {
     //
     // Read the packet.
     //
-    pktHeaderLength = sizeof (pktHeader);
     heartbeatMsg = (PHV_IC_MESSAGE_HEARTBEAT) HeartbeatData->PacketBuffer;
     heartbeatMsgLength = HeartbeatData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
       ChannelData,
       &pktHeader,
-      &pktHeaderLength,
       heartbeatMsg,
       &heartbeatMsgLength
     );
-    if (!NT_SUCCESS(ntStatus)) {
+    if (ntStatus == STATUS_NOT_FOUND) {
+      break;
+    } else if (!NT_SUCCESS(ntStatus)) {
       HvDbgPrint("got an error 0x%X", ntStatus);
-      return;
+      break;
     }
 
     HvDbgPrint("Got VMBus packet type %u, length %u, IC type %u", pktHeader.Type, heartbeatMsgLength, heartbeatMsg->Header.Type);

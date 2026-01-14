@@ -23,7 +23,6 @@ HvpHidChannelCallback(
   ULONG                     elementsRead;
 
   VMBUS_PACKET_HEADER       pktHeader;
-  ULONG                     pktHeaderLength;
   NTSTATUS                  ntStatus;
 
   pipeMessage = HidData->PacketBuffer;
@@ -31,23 +30,22 @@ HvpHidChannelCallback(
   //
   // Handle pending packets.
   //
-  while (NT_SUCCESS(HvVmbusChannelGetAvailablePacket(ChannelData, NULL, NULL, NULL))) {
+  while (TRUE) {
     //
     // Read the packet.
     //
-    pktHeaderLength = sizeof (pktHeader);
-
     pipeMessageLength = HidData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
       ChannelData,
-      NULL,
-      NULL,
+      &pktHeader,
       pipeMessage,
       &pipeMessageLength
     );
-    if (!NT_SUCCESS(ntStatus)) {
-      HvDbgPrint("Error reading packet 0x%X", ntStatus);
-      return;
+    if (ntStatus == STATUS_NOT_FOUND) {
+      break;
+    } else if (!NT_SUCCESS(ntStatus)) {
+      HvDbgPrint("Got an error 0x%X", ntStatus);
+      break;
     }
 
     // Handle HID message.

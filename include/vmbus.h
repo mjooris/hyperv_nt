@@ -8,8 +8,6 @@
 #ifndef _HV_VMBUS_
 #define _HV_VMBUS_
 
-#include <ntdef.h>
-
 #include "hyperv.h"
 
 #pragma pack(push, 1)
@@ -450,7 +448,7 @@ typedef struct {
   USHORT            TotalLength;
   // Packet flags.
   USHORT            Flags;
-  // Transaction ID.
+  // Transaction ID, typically used to match completion responses to requests.
   ULONGLONG         TransactionId;
 } VMBUS_PACKET_HEADER, *PVMBUS_PACKET_HEADER;
 
