@@ -90,21 +90,21 @@ HvpVmbusMessageDpc(
 
     case VmbusMessageTypeOpenChannelResponse:
       RtlCopyMemory(&VmbusData->OpenChannelResponse, vmbusMessage, sizeof (VmbusData->OpenChannelResponse));
-      KeSetEvent(&VmbusData->OpenChannelResponseEvent, (KPRIORITY) 0, FALSE);
+      HvSetEvent(&VmbusData->OpenChannelResponseEvent);
       break;
 
     case VmbusMessageTypeCreateGpadlResponse:
       RtlCopyMemory(&VmbusData->CreateGpadlResponse, vmbusMessage, sizeof (VmbusData->CreateGpadlResponse));
-      KeSetEvent(&VmbusData->CreateGpadlResponseEvent, (KPRIORITY) 0, FALSE);
+      HvSetEvent(&VmbusData->CreateGpadlResponseEvent);
       break;
 
     case VmbusMessageTypeRequestChannelsDone:
-      KeSetEvent(&VmbusData->RequestChannelsEvent, (KPRIORITY) 0, FALSE);
+      HvSetEvent(&VmbusData->RequestChannelsEvent);
       break;
 
     case VmbusMessageTypeConnectResponse:
       RtlCopyMemory(&VmbusData->ConnectResponse, vmbusMessage, sizeof (VmbusData->ConnectResponse));
-      KeSetEvent(&VmbusData->ConnectResponseEvent, (KPRIORITY) 0, FALSE);
+      HvSetEvent(&VmbusData->ConnectResponseEvent);
       break;
 
     default:
@@ -212,21 +212,15 @@ HvpVmbusNegotiateConnection(
   connectMsg.Monitor2Address    = MmGetPhysicalAddress(VmbusData->VmbusMonitorPage2);
 
   // Send connection request to VMBus.
+  HvResetEvent(&VmbusData->ConnectResponseEvent);
   ntStatus = HvpVmbusSendMessage(VmbusData, (PVMBUS_MESSAGE) &connectMsg);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
 
   // Wait for VMBus connection response.
-  ntStatus = KeWaitForSingleObject(
-    &VmbusData->ConnectResponseEvent,
-    Executive,
-    KernelMode,
-    FALSE,
-    &VmbusData->ConnectResponseTimeout
-  );
-  if (ntStatus == STATUS_TIMEOUT) {
-    return ntStatus;
+  if (!HvWaitEvent(&VmbusData->ConnectResponseEvent, VMBUS_TIMEOUT)) {
+    return STATUS_TIMEOUT;
   }
 
   return (VmbusData->ConnectResponse.Supported) ? STATUS_SUCCESS : STATUS_NOT_SUPPORTED;
@@ -295,15 +289,10 @@ HvpVmbusInit(
   KeInitializeDpc(&VmbusData->MessageDpc, (PKDEFERRED_ROUTINE) HvpVmbusMessageDpc, VmbusData);
 
   // Setup various events for synchronous VMBus activities.
-  VmbusData->RequestChannelsTimeout.QuadPart = VMBUS_TIMEOUT;
-  VmbusData->OpenChannelResponseTimeout.QuadPart = VMBUS_TIMEOUT;
-  VmbusData->CreateGpadlResponseTimeout.QuadPart = VMBUS_TIMEOUT;
-  VmbusData->ConnectResponseTimeout.QuadPart = VMBUS_TIMEOUT;
-
-  KeInitializeEvent(&VmbusData->RequestChannelsEvent, SynchronizationEvent, FALSE);
-  KeInitializeEvent(&VmbusData->OpenChannelResponseEvent, SynchronizationEvent, FALSE);
-  KeInitializeEvent(&VmbusData->CreateGpadlResponseEvent, SynchronizationEvent, FALSE);
-  KeInitializeEvent(&VmbusData->ConnectResponseEvent, SynchronizationEvent, FALSE);
+  HvInitializeEvent(&VmbusData->RequestChannelsEvent);
+  HvInitializeEvent(&VmbusData->OpenChannelResponseEvent);
+  HvInitializeEvent(&VmbusData->CreateGpadlResponseEvent);
+  HvInitializeEvent(&VmbusData->ConnectResponseEvent);
 
   // Clear all channel data.
   RtlZeroMemory(VmbusData->ChannelMap, sizeof (VmbusData->ChannelMap));

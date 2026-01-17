@@ -17,7 +17,7 @@
 
 #define HV_HID_RING_SIZE      0x8000
 #define HV_HID_BUFFER_SIZE    256
-#define HV_HID_TIMEOUT        (-(10 * 1000 * 20000))
+#define HV_HID_TIMEOUT        20000
 
 #define HV_HID_PROTO_REQUEST_TRANS_ID   0xCAFECAFE
 
@@ -39,16 +39,12 @@ typedef struct {
   // Protocol response.
   HV_HID_MESSAGE_PROTOCOL_RESPONSE  ProtocolResponse;
   // Protocol response event.
-  KEVENT                            ProtocolResponseEvent;
-  // Timeout for ProtocolResponseEvent.
-  LARGE_INTEGER                     ProtocolResponseEventTimeout;
+  HV_EVENT                          ProtocolResponseEvent;
 
   // Initial device info.
   PHV_HID_MESSAGE_INITIAL_DEVICE_INFO InitialDeviceInfo;
   // Initial device info event.
-  KEVENT                              InitialDeviceInfoEvent;
-  // Timeout for DeviceInfoEvent.
-  LARGE_INTEGER                       InitialDeviceInfoEventTimeout;
+  HV_EVENT                            InitialDeviceInfoEvent;
 
   // Connection to mouse class driver.
   CONNECT_DATA      MouseClassConnection;

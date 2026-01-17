@@ -93,6 +93,7 @@ HvVmbusChannelOpen(
   openChannelMsg.TargetCpuId            = 0;
 
   // Send open channel message to Hyper-V.
+  HvResetEvent(&vmbusData->OpenChannelResponseEvent);
   ntStatus = HvpVmbusSendMessage(vmbusData, (PVMBUS_MESSAGE) &openChannelMsg);
   if (!NT_SUCCESS(ntStatus)) {
     HvChanDbgPrint(ChannelData, 0, "Failed to open channel");
@@ -100,16 +101,9 @@ HvVmbusChannelOpen(
   }
 
   // Wait for channel open response.
-  ntStatus = KeWaitForSingleObject(
-    &vmbusData->OpenChannelResponseEvent,
-    Executive,
-    KernelMode,
-    FALSE,
-    &vmbusData->OpenChannelResponseTimeout
-  );
-  if (ntStatus == STATUS_TIMEOUT) {
-    HvChanDbgPrint(ChannelData, 0, "Timed out waiting for VMBus open channel response");
-    return ntStatus;
+  if (!HvWaitEvent(&vmbusData->OpenChannelResponseEvent, VMBUS_TIMEOUT)) {
+    HvDbgPrint("Timed out waiting for VMBus open channel response");
+    return STATUS_TIMEOUT;
   }
 
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MGMT, "Open result: 0x%X", vmbusData->OpenChannelResponse.Result);
@@ -159,15 +153,15 @@ HvVmbusChannelCreateGpadl(
   //
   // Allocate the GPADL buffer.
   //
-  ntStatus = HvVmbusAllocateBuffer(sizeof (*gpadlData), &gpadlData, NULL);
+  ntStatus = HvAllocateBuffer(sizeof (*gpadlData), &gpadlData, NULL);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
   gpadlData->Length = Length;
 
-  ntStatus = HvVmbusAllocateBuffer(gpadlData->Length, &gpadlData->Buffer, &gpadlData->Mdl);
+  ntStatus = HvAllocateBuffer(gpadlData->Length, &gpadlData->Buffer, &gpadlData->Mdl);
   if (!NT_SUCCESS(ntStatus)) {
-    HvVmbusFreeBuffer(gpadlData, NULL);
+    HvFreeBuffer(gpadlData, NULL);
     return ntStatus;
   }
   RtlZeroMemory(gpadlData->Buffer, gpadlData->Length);
@@ -187,10 +181,10 @@ HvVmbusChannelCreateGpadl(
   //
   // Allocate temporary buffer for the GPADL messages.
   //
-  ntStatus = HvVmbusAllocateBuffer(HYPERCALL_MAX_DATA_SIZE, &msgBuffer, NULL);
+  ntStatus = HvAllocateBuffer(HYPERCALL_MAX_DATA_SIZE, &msgBuffer, NULL);
   if (!NT_SUCCESS(ntStatus)) {
-    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
-    HvVmbusFreeBuffer(gpadlData, NULL);
+    HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvFreeBuffer(gpadlData, NULL);
     return ntStatus;
   }
 
@@ -227,11 +221,12 @@ HvVmbusChannelCreateGpadl(
   //
   // Send the creation message.
   //
+  HvResetEvent(&vmbusData->CreateGpadlResponseEvent);
   ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlMsg, msgSize);
   if (!NT_SUCCESS(ntStatus)) {
-    HvVmbusFreeBuffer(msgBuffer, NULL);
-    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
-    HvVmbusFreeBuffer(gpadlData, NULL);
+    HvFreeBuffer(msgBuffer, NULL);
+    HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvFreeBuffer(gpadlData, NULL);
     return ntStatus;
   }
 
@@ -265,9 +260,9 @@ HvVmbusChannelCreateGpadl(
       //
       ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlPagesMsg, msgSize);
       if (!NT_SUCCESS(ntStatus)) {
-        HvVmbusFreeBuffer(msgBuffer, NULL);
-        HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
-        HvVmbusFreeBuffer(gpadlData, NULL);
+        HvFreeBuffer(msgBuffer, NULL);
+        HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+        HvFreeBuffer(gpadlData, NULL);
         return ntStatus;
       }
 
@@ -276,29 +271,22 @@ HvVmbusChannelCreateGpadl(
     }
   }
 
-  HvVmbusFreeBuffer(msgBuffer, NULL);
+  HvFreeBuffer(msgBuffer, NULL);
 
   //
   // Wait for the creation response to be received.
   //
-  ntStatus = KeWaitForSingleObject(
-    &vmbusData->CreateGpadlResponseEvent,
-    Executive,
-    KernelMode,
-    FALSE,
-    &vmbusData->CreateGpadlResponseTimeout
-  );
-  if (ntStatus == STATUS_TIMEOUT) {
+  if (!HvWaitEvent(&vmbusData->CreateGpadlResponseEvent, VMBUS_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for VMBus GPADL creation response");
-    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
-    HvVmbusFreeBuffer(gpadlData, NULL);
-    return ntStatus;
+    HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvFreeBuffer(gpadlData, NULL);
+    return STATUS_TIMEOUT;
   }
 
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_GPADL, "GPADL creation result: 0x%X", vmbusData->CreateGpadlResponse.Result);
   if (vmbusData->CreateGpadlResponse.Result != HV_RESULT_OK) {
-    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
-    HvVmbusFreeBuffer(gpadlData, NULL);
+    HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvFreeBuffer(gpadlData, NULL);
     return STATUS_IO_DEVICE_ERROR;
   }
 

@@ -140,6 +140,13 @@ typedef void (*PHVCHANNEL_CALLBACK)(PHVCHANNEL_DATA ChannelData, PVOID Context);
 #define HVCHANNEL_DEBUG_MSG_WRAP  BIT3
 
 //
+// Hyper-V event wrapper.
+//
+typedef struct {
+  KEVENT Event;	
+} HV_EVENT, *PHV_EVENT;
+
+//
 // Hyper-V util functions.
 //
 
@@ -155,6 +162,65 @@ HYPERV_API
 VOID
 HvGetHyperVFeatures(
   VOID
+  );
+
+/// @brief Allocates a nonpaged buffer and optionally an MDL.
+/// @param Length The length of the buffer to allocate.
+/// @param Buffer A pointer to place the pointer to the buffer.
+/// @param Mdl An optional pointer to place the pointer to the MDL.
+/// @return STATUS_SUCCESS if the buffer was allocated.
+HYPERV_API
+NTSTATUS
+HvAllocateBuffer(
+  IN  ULONG     Length,
+  OUT PVOID     *Buffer,
+  OUT PMDL      *Mdl OPTIONAL
+  );
+
+/// @brief Frees a buffer and optionally a MDL if one was allocated intially.
+/// @param Buffer A pointer to the buffer to free.
+/// @param Mdl A pointer to the MDL to free.
+HYPERV_API
+VOID
+HvFreeBuffer(
+  IN PVOID    Buffer,
+  IN PMDL     Mdl OPTIONAL
+  );
+
+/// @brief Sets up an event object to be used as a synchronization mechanism.
+/// @param Event A pointer to the event object.
+HYPERV_API
+VOID
+HvInitializeEvent(
+  IN PHV_EVENT  Event
+  );
+
+/// @brief Clears the Signaled state of the specified event.
+/// @param Event A pointer to the event object.
+HYPERV_API
+VOID
+HvResetEvent(
+  IN PHV_EVENT  Event
+  );
+
+/// @brief Sets the Signaled state of the specified event.
+/// @param Event A pointer to the event object.
+HYPERV_API
+VOID
+HvSetEvent(
+  IN PHV_EVENT  Event
+  );
+
+/// @brief Waits for the specified event to be set to the Signaled state, or the wait times out.
+/// @param Event A pointer to the event object.
+/// @param MsToWait The number of milliseconds to wait for the event to enter the Signaled state, or 0 to wait indefinitely.
+/// @return TRUE if the event was signaled prior to the timeout expiring.
+/// @remarks This function must only be called from IRQL PASSIVE_LEVEL.
+HYPERV_API
+BOOLEAN
+HvWaitEvent(
+  IN PHV_EVENT  Event,
+  IN ULONG      MsToWait
   );
 
 //
@@ -183,21 +249,6 @@ HvVmbusGetNextChannelData(
   IN     GUID             ChannelType,
   IN OUT PULONG           ChannelId,
      OUT PHVCHANNEL_DATA  *ChannelData
-  );
-
-HYPERV_API
-NTSTATUS
-HvVmbusAllocateBuffer(
-  IN  ULONG     Length,
-  OUT PVOID     *Buffer,
-  OUT PMDL      *Mdl OPTIONAL
-  );
-
-HYPERV_API
-VOID
-HvVmbusFreeBuffer(
-  IN PVOID    Buffer,
-  IN PMDL     Mdl OPTIONAL
   );
 
 HYPERV_API

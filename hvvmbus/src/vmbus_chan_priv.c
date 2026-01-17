@@ -133,22 +133,16 @@ HvpVmbusRequestChannels(
   requestChannelsMsg.Header.MessageType = VmbusMessageTypeRequestChannels;
 
   // Send request channels message to VMBus.
+  HvResetEvent(&VmbusData->RequestChannelsEvent);
   ntStatus = HvpVmbusSendMessage(VmbusData, (PVMBUS_MESSAGE) &requestChannelsMsg);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
 
   // Wait for request channels response to be received.
-  ntStatus = KeWaitForSingleObject(
-    &VmbusData->RequestChannelsEvent,
-    Executive,
-    KernelMode,
-    FALSE,
-    &VmbusData->RequestChannelsTimeout
-  );
-  if (ntStatus == STATUS_TIMEOUT) {
+  if (!HvWaitEvent(&VmbusData->RequestChannelsEvent, VMBUS_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for VMBus request channels response");
-    return ntStatus;
+    return STATUS_TIMEOUT;
   }
 
   return STATUS_SUCCESS;

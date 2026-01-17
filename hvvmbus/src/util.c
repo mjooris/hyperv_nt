@@ -88,3 +88,92 @@ HvpSetGuestId(
   // Set guest identification MSR.
   __writemsr(HV_MSR_GUEST, guestId.Value);
 }
+
+HYPERV_API
+NTSTATUS
+HvAllocateBuffer(
+  IN  ULONG     Length,
+  OUT PVOID     *Buffer,
+  OUT PMDL      *Mdl OPTIONAL
+  )
+{
+  *Buffer = ExAllocatePool(NonPagedPool, Length);
+  if (*Buffer == NULL) {
+    return STATUS_INSUFFICIENT_RESOURCES;
+  }
+
+  if (Mdl != NULL) {
+    *Mdl = IoAllocateMdl(*Buffer, Length, FALSE, FALSE, NULL);
+    if (*Mdl == NULL) {
+      ExFreePool(*Buffer);
+      *Buffer = NULL;
+      return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    MmBuildMdlForNonPagedPool(*Mdl);
+  }
+
+  return STATUS_SUCCESS;
+}
+
+HYPERV_API
+VOID
+HvFreeBuffer(
+  IN PVOID    Buffer,
+  IN PMDL     Mdl OPTIONAL
+  )
+{
+  if (Mdl != NULL) {
+    IoFreeMdl(Mdl);
+  }
+  ExFreePool(Buffer);
+}
+
+HYPERV_API
+VOID
+HvInitializeEvent(
+  IN PHV_EVENT  Event
+  )
+{
+  KeInitializeEvent(&Event->Event, SynchronizationEvent, FALSE);
+}
+
+HYPERV_API
+VOID
+HvResetEvent(
+  IN PHV_EVENT  Event
+  )
+{
+  KeResetEvent(&Event->Event);
+}
+
+HYPERV_API
+VOID
+HvSetEvent(
+  IN PHV_EVENT  Event
+  )
+{
+  KeSetEvent(&Event->Event, (KPRIORITY) 0, FALSE);
+}
+
+HYPERV_API
+BOOLEAN
+HvWaitEvent(
+  IN PHV_EVENT  Event,
+  IN ULONG      MsToWait
+  )
+{
+  LARGE_INTEGER timeout;
+  NTSTATUS      ntStatus;
+
+  timeout.QuadPart = -(MsToWait * 10000LL);
+  ntStatus = KeWaitForSingleObject(
+    &Event->Event,
+    Executive,
+    KernelMode,
+    FALSE,
+    (MsToWait > 0) ? &timeout : NULL
+  );
+
+  return NT_SUCCESS(ntStatus);
+}

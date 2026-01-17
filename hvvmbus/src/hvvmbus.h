@@ -18,7 +18,7 @@
 extern const PHYSICAL_ADDRESS gMaxDmaAddr;
 
 // 20 seconds
-#define VMBUS_TIMEOUT       (-(10 * 1000 * 20000))
+#define VMBUS_TIMEOUT       20000
 
 typedef struct _HVVMBUS_DATA HVVMBUS_DATA, *PHVVMBUS_DATA;
 
@@ -144,30 +144,22 @@ typedef struct _HVVMBUS_DATA {
   KDPC MessageDpc;
 
   // Event raised when VmbusMessageTypeRequestChannelsDone is received.
-  KEVENT        RequestChannelsEvent;
-  // Timeout for RequestChannelsEvent event.
-  LARGE_INTEGER RequestChannelsTimeout;
+  HV_EVENT          RequestChannelsEvent;
 
   // VmbusMessageTypeOpenChannelResponse message data from Hyper-V.
   VMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE OpenChannelResponse;
   // Event raised when VmbusMessageTypeOpenChannelResponse is received.
-  KEVENT                              OpenChannelResponseEvent;
-  // Timeout for OpenChannelResponseEvent event.
-  LARGE_INTEGER                       OpenChannelResponseTimeout;
+  HV_EVENT                            OpenChannelResponseEvent;
 
   // VmbusMessageTypeCreateGpadlResponse message data from Hyper-V.
   VMBUS_MESSAGE_CREATE_GPADL_RESPONSE CreateGpadlResponse;
   // Event raised when VmbusMessageTypeCreateGpadlResponse is received.
-  KEVENT                              CreateGpadlResponseEvent;
-  // Timeout for CreateGpadlResponseEvent event.
-  LARGE_INTEGER                       CreateGpadlResponseTimeout;
+  HV_EVENT                            CreateGpadlResponseEvent;
 
   // VmbusMessageTypeConnectResponse message data from Hyper-V.
   VMBUS_MESSAGE_CONNECT_RESPONSE ConnectResponse;
   // Event raised when VmbusMessageTypeConnectResponse is received.
-  KEVENT                         ConnectResponseEvent;
-  // Timeout for ConnectResponseEvent event.
-  LARGE_INTEGER                  ConnectResponseTimeout;
+  HV_EVENT                       ConnectResponseEvent;
 
   // Connected VMBus version.
   VMBUS_VERSION VmbusVersion;

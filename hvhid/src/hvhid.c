@@ -58,7 +58,7 @@ HvpHidChannelCallback(
       case HvHidMessageTypeProtocolResponse:
         // Store protocol response and signal event.
         RtlCopyMemory(&HidData->ProtocolResponse, &pipeMessage->ProtocolResponse, sizeof (HidData->ProtocolResponse));
-        KeSetEvent(&HidData->ProtocolResponseEvent, 0, FALSE);
+        HvSetEvent(&HidData->ProtocolResponseEvent);
         break;
 
       case HvHidMessageTypeInitialDeviceInfo:
@@ -67,7 +67,7 @@ HvpHidChannelCallback(
         if (HidData->InitialDeviceInfo != NULL) {
           RtlCopyMemory(HidData->InitialDeviceInfo, &pipeMessage->DeviceInfo, pipeMessage->Header.Length);
         }
-        KeSetEvent(&HidData->InitialDeviceInfoEvent, 0, FALSE);
+        HvSetEvent(&HidData->InitialDeviceInfoEvent);
         break;
 
       case HvHidMessageTypeInputReport:
@@ -164,6 +164,8 @@ HvpHidConnect(
   // Initial device info will be received unsolicated after the protocol response comes back.
   HidData->InitialDeviceInfo = NULL;
   
+  HvResetEvent(&HidData->ProtocolResponseEvent);
+  HvResetEvent(&HidData->InitialDeviceInfoEvent);
   ntStatus = HvVmbusChannelWritePacket(
     HidData->ChannelData,
     VmbusPacketTypeDataInband,
@@ -175,18 +177,11 @@ HvpHidConnect(
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
-  
+
   // Wait for protocol response to be received.
-  ntStatus = KeWaitForSingleObject(
-    &HidData->ProtocolResponseEvent,
-    Executive,
-    KernelMode,
-    FALSE,
-    &HidData->ProtocolResponseEventTimeout
-  );
-  if (ntStatus == STATUS_TIMEOUT) {
+  if (!HvWaitEvent(&HidData->ProtocolResponseEvent, HV_HID_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for protocol response");
-    return ntStatus;
+    return STATUS_TIMEOUT;
   }
 
   HvDbgPrint("Got HID protocol version %u.%u response status: 0x%X",
@@ -199,16 +194,9 @@ HvpHidConnect(
   }
 
   // Wait for initial device info to be received.
-  ntStatus = KeWaitForSingleObject(
-    &HidData->InitialDeviceInfoEvent,
-    Executive,
-    KernelMode,
-    FALSE,
-    &HidData->InitialDeviceInfoEventTimeout
-  );
-  if (ntStatus == STATUS_TIMEOUT) {
+  if (!HvWaitEvent(&HidData->InitialDeviceInfoEvent, HV_HID_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for device info");
-    return ntStatus;
+    return STATUS_TIMEOUT;
   }
 
   // Send device info acknowledgment.
@@ -250,10 +238,8 @@ HvpHidInitialize(
   NTSTATUS                ntStatus;
 
   // Initialize synchronous events.
-  HidData->ProtocolResponseEventTimeout.QuadPart = HV_HID_TIMEOUT;
-  HidData->InitialDeviceInfoEventTimeout.QuadPart = HV_HID_TIMEOUT;
-  KeInitializeEvent(&HidData->ProtocolResponseEvent, SynchronizationEvent, FALSE);
-  KeInitializeEvent(&HidData->InitialDeviceInfoEvent, SynchronizationEvent, FALSE);
+  HvInitializeEvent(&HidData->ProtocolResponseEvent);
+  HvInitializeEvent(&HidData->InitialDeviceInfoEvent);
 
   HidData->PacketBufferLength = HV_HID_BUFFER_SIZE;
   HidData->PacketBuffer       = ExAllocatePool(NonPagedPool, HidData->PacketBufferLength);
