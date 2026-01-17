@@ -460,8 +460,6 @@ DriverEntry(
   )
 {
   PDEVICE_OBJECT  vmbusDeviceObject;
-  PDEVICE_OBJECT  vmbusChannelDeviceObject;
-  PDEVICE_OBJECT  deviceObject;
   ULONG           channelId;
   PHV_HID_DATA    hidData;
   NTSTATUS        ntStatus;

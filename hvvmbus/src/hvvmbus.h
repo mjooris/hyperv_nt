@@ -12,6 +12,7 @@
 
 #include "hvdrv.h"
 #include "hyperv.h"
+#include "ntcompat.h"
 #include "vmbus.h"
 
 extern const PHYSICAL_ADDRESS gMaxDmaAddr;
@@ -22,13 +23,31 @@ extern const PHYSICAL_ADDRESS gMaxDmaAddr;
 typedef struct _HVVMBUS_DATA HVVMBUS_DATA, *PHVVMBUS_DATA;
 
 //
+// VMBus channel allocated GPADL data.
+//
+typedef struct {
+  LIST_ENTRY    ListEntry;
+
+  // GPADL handle ID.
+  ULONG Id;
+
+  // Allocated buffer.
+  PVOID Buffer;
+  // Buffer length.
+  ULONG Length;
+
+  // Memory descriptor list (MDL).
+  PMDL  Mdl;
+} HVCHANNEL_GPADL_DATA, *PHVCHANNEL_GPADL_DATA;
+
+//
 // VMBus channel data.
 //
 typedef struct _HVCHANNEL_DATA {
   // Parent VMBus data.
   PHVVMBUS_DATA   VmbusData;
   // Debug message level.
-  BOOLEAN         DebugLevel;
+  ULONG           DebugLevel;
 
   // Spin lock.
   KSPIN_LOCK              SpinLock;
@@ -54,6 +73,8 @@ typedef struct _HVCHANNEL_DATA {
 
   // Channel is currently open.
   BOOLEAN         IsOpen;
+
+  LIST_ENTRY      GpadlList;
 
   // Ring buffer.
   PVOID               RingBuffer;
@@ -217,6 +238,11 @@ HvpSynicInit(
 VOID
 HvpSynicCleanup(
   IN OUT PHVVMBUS_DATA VmbusData
+  );
+
+VOID
+HvpSynicEom(
+  IN PHVVMBUS_DATA VmbusData
   );
 
 //

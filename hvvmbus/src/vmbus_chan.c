@@ -31,12 +31,10 @@ HvVmbusChannelOpen(
 {
   PHVVMBUS_DATA               vmbusData;
   VMBUS_MESSAGE_OPEN_CHANNEL  openChannelMsg;
-
-  ULONG     rxOffset;
-  PUCHAR    ringBuffer;
-  ULONG     ringBufferLength;
-  ULONG     ringBufferGpadlId;
-  NTSTATUS  ntStatus;
+  PUCHAR                      ringBuffer;
+  ULONG                       ringBufferLength;
+  ULONG                       ringBufferGpadlId;
+  NTSTATUS                    ntStatus;
 
   ASSERT(sizeof (VMBUS_RING_BUFFER) == PAGE_SIZE);
 
@@ -137,80 +135,109 @@ HvVmbusChannelCreateGpadl(
   PVMBUS_MESSAGE_CREATE_GPADL_PAGES createGpadlPagesMsg;
 
   PHVVMBUS_DATA               vmbusData;
+  PHVCHANNEL_GPADL_DATA       gpadlData;
   ULONG                       msgSize;
-  ULONG                       pfnRangeLength;
+  PULONG                      mdlPfnPtr;
   ULONG                       pagesRemaining;
-  ULONG                       pageCount;
+  USHORT                      pageCount;
   ULONG                       pageMsgCount;
-  PHYSICAL_ADDRESS            physAddress;
-  ULARGE_INTEGER              physPageIndex;
   BOOLEAN                     multipleMessages;
   NTSTATUS                    ntStatus;
 
   vmbusData = ChannelData->VmbusData;
 
+  //
+  // Ensure the buffer is page aligned and not too large.
+  //
   if ((Length == 0) || (Length != ROUND_TO_PAGES(Length))) {
     return STATUS_INVALID_PARAMETER;
   }
-
-  // Max pages allowed in a single GPADL is 8192.
-  pageCount = BYTES_TO_PAGES(Length);
-  if (pageCount > VMBUS_GPADL_MAX_PAGES) {
+  if (BYTES_TO_PAGES(Length + PAGE_SIZE) > VMBUS_GPADL_MAX_PAGES) {
     return STATUS_INVALID_PARAMETER;
   }
 
-  // Allocate new contiguous buffer and a new GPADL ID.
-  *Buffer = MmAllocateContiguousMemory(Length, gMaxDmaAddr);
-  if (*Buffer == NULL) {
-    return STATUS_INSUFFICIENT_RESOURCES;
+  //
+  // Allocate the GPADL buffer.
+  //
+  ntStatus = HvVmbusAllocateBuffer(sizeof (*gpadlData), &gpadlData, NULL);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
   }
-  *GpadlId = HvpVmbusGetNextGpadlId(vmbusData);
+  gpadlData->Length = Length;
 
-  // Allocate temporary buffer for messages.
-  msgBuffer = ExAllocatePool(NonPagedPool, HYPERCALL_MAX_DATA_SIZE);
-  if (msgBuffer == NULL) {
-    MmFreeContiguousMemory(*Buffer);
-    *Buffer = NULL;
-    return STATUS_INSUFFICIENT_RESOURCES;
+  ntStatus = HvVmbusAllocateBuffer(gpadlData->Length, &gpadlData->Buffer, &gpadlData->Mdl);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvVmbusFreeBuffer(gpadlData, NULL);
+    return ntStatus;
+  }
+  RtlZeroMemory(gpadlData->Buffer, gpadlData->Length);
+  pageCount = (USHORT) ADDRESS_AND_SIZE_TO_SPAN_PAGES(gpadlData->Buffer, gpadlData->Length);
+
+  // TODO: handle multi-MDL.
+  if (gpadlData->Mdl->Next != NULL) {
+    HvChanDbgPrint(ChannelData, 0, "MultiMDL not supported yet");
+    return STATUS_INVALID_PARAMETER;
   }
 
+  //
+  // Assign the GPADL ID.
+  //
+  gpadlData->Id = HvpVmbusGetNextGpadlId(vmbusData);
+
+  //
+  // Allocate temporary buffer for the GPADL messages.
+  //
+  ntStatus = HvVmbusAllocateBuffer(HYPERCALL_MAX_DATA_SIZE, &msgBuffer, NULL);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvVmbusFreeBuffer(gpadlData, NULL);
+    return ntStatus;
+  }
+
+  //
   // Determine if multiple messages are required.
   // For small requests, only a single creation message is needed.
   // For larger requests, a creation message + one or more additional messages are needed.
+  //
   multipleMessages = pageCount > VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS;
-  HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_GPADL, "Allocated GPADL ID 0x%X %u pages at va 0x%X, multi: %u",
-    *GpadlId, pageCount, *Buffer, multipleMessages);
+  HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_GPADL, "GPADL ID: 0x%X, buffer: 0x%X, %u pages, multi: %u",
+    gpadlData->Id, gpadlData->Buffer, pageCount, multipleMessages);
 
-  // Create the GPADL creation message.
+  //
+  // Setup the GPADL creation message.
+  //
   pageMsgCount = multipleMessages ? VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS : pageCount;
   msgSize = sizeof (*createGpadlMsg) + (sizeof (ULARGE_INTEGER) * pageMsgCount);
 
   createGpadlMsg = (PVMBUS_MESSAGE_CREATE_GPADL) msgBuffer;
   createGpadlMsg->Header.MessageType    = VmbusMessageTypeCreateGpadl;
   createGpadlMsg->ChannelId             = ChannelData->ChannelId;
-  createGpadlMsg->GpadlId               = *GpadlId;
+  createGpadlMsg->GpadlId               = gpadlData->Id;
   createGpadlMsg->RangeCount            = 1;
   createGpadlMsg->TotalRangeArrayLength = sizeof (createGpadlMsg->Range) + (pageCount * sizeof (ULARGE_INTEGER));
   createGpadlMsg->Range.ByteOffset      = 0;
   createGpadlMsg->Range.ByteCount       = Length;
 
-  physAddress = MmGetPhysicalAddress(*Buffer);
-  physPageIndex.QuadPart = physAddress.LowPart >> PAGE_SHIFT; //(ULONGLONG) (LiShr(physAddress, PAGE_SHIFT)).QuadPart;// (ULONGLONG)(physAddress.QuadPart >> PAGE_SHIFT);
+  mdlPfnPtr = MmGetMdlPfnArray(gpadlData->Mdl);
   for (ULONG i = 0; i < pageMsgCount; i++) {
-    createGpadlMsg->Range.Pfns[i] = physPageIndex;
-    physPageIndex.QuadPart++;
+    createGpadlMsg->Range.Pfns[i].LowPart  = *(mdlPfnPtr++);
+    createGpadlMsg->Range.Pfns[i].HighPart = 0;
   }
 
+  //
   // Send the creation message.
+  //
   ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlMsg, msgSize);
   if (!NT_SUCCESS(ntStatus)) {
-    ExFreePool(msgBuffer);
-    MmFreeContiguousMemory(*Buffer);
-    *Buffer = NULL;
+    HvVmbusFreeBuffer(msgBuffer, NULL);
+    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvVmbusFreeBuffer(gpadlData, NULL);
     return ntStatus;
   }
 
+  //
   // If required, send the remainder GPADL body messages.
+  //
   if (multipleMessages) {
     pagesRemaining = pageCount - pageMsgCount;
     while (pagesRemaining > 0) {
@@ -220,34 +247,40 @@ HvVmbusChannelCreateGpadl(
         pageMsgCount = pagesRemaining;
       }
 
-      // Create the next GPADL pages message.
+      //
+      // Setup the next GPADL pages message.
+      //
       msgSize = sizeof (*createGpadlPagesMsg) + (sizeof (ULARGE_INTEGER) * pageMsgCount);
       createGpadlPagesMsg = (PVMBUS_MESSAGE_CREATE_GPADL_PAGES) msgBuffer;
       createGpadlPagesMsg->Header.MessageType   = VmbusMessageTypeCreateGpadlPages;
-      createGpadlPagesMsg->GpadlId              = *GpadlId;
+      createGpadlPagesMsg->GpadlId              = gpadlData->Id;
 
       for (ULONG i = 0; i < pageMsgCount; i++) {
-        createGpadlPagesMsg->Pfns[i] = physPageIndex;
-        physPageIndex.QuadPart++;
+        createGpadlPagesMsg->Pfns[i].LowPart  = *(mdlPfnPtr++);
+        createGpadlPagesMsg->Pfns[i].HighPart = 0;
       }
 
-      // Send the next message.
+      //
+      // Send the GPADL pages message.
+      //
       ntStatus = HvpVmbusSendMessageWithSize(vmbusData, (PVMBUS_MESSAGE) createGpadlPagesMsg, msgSize);
       if (!NT_SUCCESS(ntStatus)) {
-        ExFreePool(msgBuffer);
-        MmFreeContiguousMemory(*Buffer);
-        *Buffer = NULL;
+        HvVmbusFreeBuffer(msgBuffer, NULL);
+        HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+        HvVmbusFreeBuffer(gpadlData, NULL);
         return ntStatus;
       }
 
       pagesRemaining -= pageMsgCount;
-      HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_GPADL, "Sent %u pages for GPADL ID 0x%X, %u remaining", pageMsgCount, *GpadlId, pagesRemaining);
+      HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_GPADL, "Sent %u pages for GPADL ID 0x%X, %u remaining", pageMsgCount, gpadlData->Id, pagesRemaining);
     }
   }
 
-  ExFreePool(msgBuffer);
+  HvVmbusFreeBuffer(msgBuffer, NULL);
 
+  //
   // Wait for the creation response to be received.
+  //
   ntStatus = KeWaitForSingleObject(
     &vmbusData->CreateGpadlResponseEvent,
     Executive,
@@ -257,15 +290,23 @@ HvVmbusChannelCreateGpadl(
   );
   if (ntStatus == STATUS_TIMEOUT) {
     HvDbgPrint("Timed out waiting for VMBus GPADL creation response");
+    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvVmbusFreeBuffer(gpadlData, NULL);
     return ntStatus;
   }
 
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_GPADL, "GPADL creation result: 0x%X", vmbusData->CreateGpadlResponse.Result);
   if (vmbusData->CreateGpadlResponse.Result != HV_RESULT_OK) {
+    HvVmbusFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
+    HvVmbusFreeBuffer(gpadlData, NULL);
     return STATUS_IO_DEVICE_ERROR;
   }
 
-  RtlZeroMemory(*Buffer, Length);
+  InsertTailList(&ChannelData->GpadlList, &gpadlData->ListEntry);
+
+  *Buffer  = gpadlData->Buffer;
+  *GpadlId = gpadlData->Id;
+  
   return STATUS_SUCCESS;
 }
 
@@ -411,8 +452,8 @@ HvVmbusChannelWritePacket(
   pktHeader.Type          = PacketType;
   pktHeader.Flags         = ResponseRequired ? VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED : 0;
   pktHeader.TransactionId = TransactionId;
-  pktHeader.HeaderLength  = pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT;
-  pktHeader.TotalLength   = pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT;
+  pktHeader.HeaderLength  = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
+  pktHeader.TotalLength   = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
 
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "Packet type %u, flags 0x%X, hdr len 0x%X, total len 0x%X",
     pktHeader.Type, pktHeader.Flags, pktHeaderLength, pktTotalLength);
@@ -461,6 +502,129 @@ HvVmbusChannelWritePacket(
     ChannelData->TxRing->GuestToHostInterruptCount++;
     HvpVmbusChannelSignal(ChannelData);
   }
+
+  return STATUS_SUCCESS;
+}
+
+HYPERV_API
+NTSTATUS
+HvVmbusChannelWriteGpaPacket(
+  IN PHVCHANNEL_DATA    ChannelData,
+  IN PMDL               Mdl,
+  IN PVOID              Buffer,
+  IN ULONG              Length,
+  IN BOOLEAN            ResponseRequired,
+  IN ULONGLONG          TransactionId
+  )
+{
+  VMBUS_PACKET_GPA    pkt;
+  VMBUS_GPA           vmbusGpa;
+  ULONG               pktHeaderLength;
+  ULONG               pktTotalLength;
+  ULONG               pktTotalLengthAligned;
+  ULONG               writeIndex;
+  ULONG               writeIndexNew;
+  ULARGE_INTEGER      writeIndexNewShifted;
+  ULONG               gpaCount;
+  ULONG               pageCount;
+  ULONG               mdlLength;
+  PULONG              pfnPtr;
+  KIRQL               irql;
+
+  //
+  // Get total amount of pages.
+  //
+  gpaCount = 0;
+  for (PMDL currMdl = Mdl; currMdl != NULL; currMdl = currMdl->Next) {
+    gpaCount += ADDRESS_AND_SIZE_TO_SPAN_PAGES(MmGetMdlVirtualAddress(currMdl), MmGetMdlByteCount(currMdl));
+  }
+
+  //
+  // Assemble the VMBus packet header.
+  //
+  pktHeaderLength       = sizeof (pkt) + (sizeof (VMBUS_GPA) * gpaCount);
+  pktTotalLength        = pktHeaderLength + Length;
+  pktTotalLengthAligned = VMBUS_PACKET_ALIGN(pktTotalLength);
+
+  pkt.Header.Type           = VmbusPacketTypeDataUsingGpaDirect;
+  pkt.Header.Flags          = ResponseRequired ? VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED : 0;
+  pkt.Header.HeaderLength   = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
+  pkt.Header.TotalLength    = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
+  pkt.Header.TransactionId  = TransactionId;
+  pkt.GpaCount = gpaCount;
+
+  HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "GPA packet hdr len 0x%X, total len 0x%X, %u GPAs",
+    pktHeaderLength, pktTotalLength, gpaCount);
+
+  //
+  // Lock the transmit ring.
+  //
+  KeAcquireSpinLock(&ChannelData->TxRingLock, &irql);
+  
+  writeIndex = ChannelData->TxRing->WriteIndex;
+  HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "Current TX read index: 0x%X, TX write index: 0x%X",
+    ChannelData->TxRing->ReadIndex, writeIndex);
+
+  //
+  // Ensure there is enough space in the transmit ring.
+  //
+  if (HviVmbusChannelGetTxAvailable(ChannelData) <= (pktTotalLengthAligned + sizeof (writeIndexNewShifted))) {
+    KeReleaseSpinLock(&ChannelData->TxRingLock, irql);
+    return STATUS_INSUFFICIENT_RESOURCES;
+  }
+
+  //
+  // Write the packet header to the transmit ring.
+  //
+  writeIndexNew                 = writeIndex;
+  writeIndexNewShifted.LowPart  = 0;
+  writeIndexNewShifted.HighPart = writeIndexNew;
+
+  writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &pkt, sizeof (pkt));
+
+  for (PMDL currMdl = Mdl; currMdl != NULL; currMdl = currMdl->Next) {
+    mdlLength = MmGetMdlByteCount(currMdl);
+    pageCount = ADDRESS_AND_SIZE_TO_SPAN_PAGES(MmGetMdlVirtualAddress(currMdl), mdlLength);
+    pfnPtr = MmGetMdlPfnArray(currMdl);
+    for (ULONG i = 0; i < pageCount; i++, pfnPtr++) {
+      vmbusGpa.Offset = (i == 0) ? MmGetMdlByteOffset(currMdl) : 0;
+      vmbusGpa.Length = (mdlLength < PAGE_SIZE) ? mdlLength : PAGE_SIZE;
+      vmbusGpa.Pfn = *pfnPtr;
+
+      HvChanDbgPrint(ChannelData, 0, "PFN 0x%X, offset: 0x%X, length: 0x%X",
+        (ULONG) vmbusGpa.Pfn, vmbusGpa.Offset, vmbusGpa.Length);
+      writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &vmbusGpa, sizeof (vmbusGpa));
+
+      mdlLength -= vmbusGpa.Length;
+    }
+  }
+
+  //
+  // Write the data and padding to the transmit ring.
+  // The index of the newly written packet is written immediately after.
+  //
+  writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, Buffer, Length);
+  writeIndexNew = HvpVmbusChannelZeroTxRing(ChannelData, writeIndexNew, pktTotalLengthAligned - pktTotalLength);
+  writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &writeIndexNewShifted, sizeof (writeIndexNewShifted));
+
+  ChannelData->TxRing->WriteIndex = writeIndexNew;
+  HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X, imask: 0x%X",
+    ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex, ChannelData->TxRing->InterruptMask);
+
+  //
+  // Unlock the transmit ring and notify Hyper-V if required.
+  // Hyper-V only needs to be notified if the ring buffer is changing state from empty to having some amount of data.
+  // It does not need notification if the buffer already has some amount of data, and we are just adding more.
+  //
+  KeReleaseSpinLock(&ChannelData->TxRingLock, irql);
+  if ((ChannelData->TxRing->InterruptMask == 0) && (writeIndex == ChannelData->TxRing->ReadIndex)) {
+    ChannelData->TxRing->GuestToHostInterruptCount++;
+    HvpVmbusChannelSignal(ChannelData);
+  }
+
+  KeStallExecutionProcessor(1000);
+    HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X, imask: 0x%X",
+    ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex, ChannelData->TxRing->InterruptMask);
 
   return STATUS_SUCCESS;
 }

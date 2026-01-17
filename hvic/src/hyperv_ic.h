@@ -8,8 +8,6 @@
 #ifndef _HV_HYPERV_IC_
 #define _HV_HYPERV_IC_
 
-#include <ntdef.h>
-
 #include "hvdrv.h"
 #include "vmbus.h"
 

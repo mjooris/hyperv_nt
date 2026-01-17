@@ -130,8 +130,6 @@ DriverEntry(
   )
 {
   PDEVICE_OBJECT  vmbusDeviceObject;
-  ULONG           channelId;
-  PDEVICE_OBJECT  deviceObject;
   NTSTATUS        ntStatus;
 
   HvDbgPrint("Hyper-V IC driver starting");

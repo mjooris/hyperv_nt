@@ -186,6 +186,21 @@ HvVmbusGetNextChannelData(
   );
 
 HYPERV_API
+NTSTATUS
+HvVmbusAllocateBuffer(
+  IN  ULONG     Length,
+  OUT PVOID     *Buffer,
+  OUT PMDL      *Mdl OPTIONAL
+  );
+
+HYPERV_API
+VOID
+HvVmbusFreeBuffer(
+  IN PVOID    Buffer,
+  IN PMDL     Mdl OPTIONAL
+  );
+
+HYPERV_API
 VOID
 HvVmbusChannelSetDebug(
   IN OUT PHVCHANNEL_DATA  ChannelData,
@@ -255,6 +270,17 @@ HvVmbusChannelWritePacket(
   IN ULONGLONG          TransactionId,
   IN PVOID              Buffer,
   IN ULONG              Length
+  );
+
+HYPERV_API
+NTSTATUS
+HvVmbusChannelWriteGpaPacket(
+  IN PHVCHANNEL_DATA    ChannelData,
+  IN PMDL               Mdl,
+  IN PVOID              Buffer,
+  IN ULONG              Length,
+  IN BOOLEAN            ResponseRequired,
+  IN ULONGLONG          TransactionId
   );
 
 #endif

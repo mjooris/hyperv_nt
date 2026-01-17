@@ -70,8 +70,7 @@ HvpSetGuestId(
   VOID
   )
 {
-  HV_GUEST_ID               guestId;
-  ULONGLONG                 msrValue;
+  HV_GUEST_ID   guestId;
 
   // Windows NT prior to version 4.0 does not export PsGetVersion.
   // PsGetVersion does not exist at all prior to 3.51.

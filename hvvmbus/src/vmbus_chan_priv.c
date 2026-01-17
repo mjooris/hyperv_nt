@@ -17,7 +17,6 @@ HvpVmbusChannelOfferDpc(
   )
 {
   PHVCHANNEL_DATA channelData;
-  NTSTATUS        ntStatus;
 
   HvDbgPrint("New VMBus channel %u type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     ChannelOfferMsg->ChannelId, ChannelOfferMsg->ChannelType.Data1, ChannelOfferMsg->ChannelType.Data2, ChannelOfferMsg->ChannelType.Data3,
@@ -53,6 +52,8 @@ HvpVmbusChannelOfferDpc(
   channelData->IsOpen                 = FALSE;
   channelData->Callback               = NULL;
   channelData->CallbackContext        = NULL;
+
+  InitializeListHead(&channelData->GpadlList);
 
   KeInitializeSpinLock(&channelData->SpinLock);
   KeInitializeDpc(&channelData->EventDpc, (PKDEFERRED_ROUTINE) HvpVmbusChannelEventDpc, channelData);

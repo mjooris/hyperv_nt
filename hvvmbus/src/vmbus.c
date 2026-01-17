@@ -46,9 +46,8 @@ HvVmbusGetNextChannelData(
      OUT PHVCHANNEL_DATA  *ChannelData
   )
 {
-  PHVVMBUS_DATA         vmbusData;
-  KIRQL                 irql;
-  NTSTATUS              ntStatus;
+  PHVVMBUS_DATA   vmbusData;
+  KIRQL           irql;
 
   vmbusData = HvpVmbusGetVmbusData(VmbusDeviceObject);
   if (vmbusData == NULL) {
@@ -80,4 +79,44 @@ HvVmbusGetNextChannelData(
 
   *ChannelId = (*ChannelData)->ChannelId;
   return STATUS_SUCCESS;
+}
+
+HYPERV_API
+NTSTATUS
+HvVmbusAllocateBuffer(
+  IN  ULONG     Length,
+  OUT PVOID     *Buffer,
+  OUT PMDL      *Mdl OPTIONAL
+  )
+{
+  *Buffer = ExAllocatePool(NonPagedPool, Length);
+  if (*Buffer == NULL) {
+    return STATUS_INSUFFICIENT_RESOURCES;
+  }
+
+  if (Mdl != NULL) {
+    *Mdl = IoAllocateMdl(*Buffer, Length, FALSE, FALSE, NULL);
+    if (*Mdl == NULL) {
+      ExFreePool(*Buffer);
+      *Buffer = NULL;
+      return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    MmBuildMdlForNonPagedPool(*Mdl);
+  }
+
+  return STATUS_SUCCESS;
+}
+
+HYPERV_API
+VOID
+HvVmbusFreeBuffer(
+  IN PVOID    Buffer,
+  IN PMDL     Mdl OPTIONAL
+  )
+{
+  if (Mdl != NULL) {
+    IoFreeMdl(Mdl);
+  }
+  ExFreePool(Buffer);
 }

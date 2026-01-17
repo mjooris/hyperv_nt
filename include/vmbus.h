@@ -452,6 +452,25 @@ typedef struct {
   ULONGLONG         TransactionId;
 } VMBUS_PACKET_HEADER, *PVMBUS_PACKET_HEADER;
 
+typedef struct {
+  ULONG     Length;
+  ULONG     Offset;
+  ULONGLONG Pfn;
+} VMBUS_GPA, *PVMBUS_GPA;
+
+//
+// VMBus GPA (Guest Physical Address) packet.
+//
+#define VMBUS_MAX_GPA_COUNT     32
+typedef struct {
+  VMBUS_PACKET_HEADER Header;
+  ULONG               Reserved;
+
+  // Number of pages in array.
+  ULONG               GpaCount;
+  // Pages array.
+  VMBUS_GPA           GpaList[];
+} VMBUS_PACKET_GPA, *PVMBUS_PACKET_GPA;
 
 #pragma pack(pop)
 
