@@ -19,6 +19,7 @@ HvpHeartbeatChannelCallback(
   )
 {
   VMBUS_PACKET_HEADER       pktHeader;
+  ULONG                     pktHeaderLength;
   PHV_IC_MESSAGE_HEARTBEAT  heartbeatMsg;
   ULONG                     heartbeatMsgLength;
   NTSTATUS                  ntStatus;
@@ -30,11 +31,13 @@ HvpHeartbeatChannelCallback(
     //
     // Read the packet.
     //
+    pktHeaderLength = sizeof (pktHeader);
     heartbeatMsg = (PHV_IC_MESSAGE_HEARTBEAT) HeartbeatData->PacketBuffer;
     heartbeatMsgLength = HeartbeatData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
       ChannelData,
       &pktHeader,
+      &pktHeaderLength,
       heartbeatMsg,
       &heartbeatMsgLength
     );

@@ -453,6 +453,25 @@ typedef struct {
 } VMBUS_PACKET_HEADER, *PVMBUS_PACKET_HEADER;
 
 typedef struct {
+  ULONG Length;
+  ULONG Offset;
+} VMBUS_TRANSFER_RANGE, *PVMBUS_TRANSFER_RANGE;
+
+//
+// VMBus transfer ranges packet header.
+//
+typedef struct {
+  VMBUS_PACKET_HEADER Header;
+
+  USHORT  TransferPagesetId;
+  UCHAR   SenderOwnsSets;
+  UCHAR   Reserved;
+  ULONG   RangeCount;
+
+  VMBUS_TRANSFER_RANGE  Ranges[];
+} VMBUS_TRANSFER_RANGES_PACKET, *PVMBUS_TRANSFER_RANGES_PACKET;
+
+typedef struct {
   ULONG     Length;
   ULONG     Offset;
   ULONGLONG Pfn;

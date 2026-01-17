@@ -298,7 +298,9 @@ HvVmbusChannelPeekPacket(
 
 /// @brief Reads the next available packet from a VMBus channel's receive buffer.
 /// @param ChannelData A pointer to the VMBus channel data.
-/// @param Header A pointer representing a buffer to read the packet header into. This parameter can be NULL.
+/// @param Header A pointer representing a buffer to read the packet header into. This parameter is optional and can be NULL.
+/// @param HeaderLength A pointer representing the length of Header. If HeaderLength is larger than the actual header length,
+///                     the actual header length is returned. This parameter is optional and can be NULL.
 /// @param Buffer A pointer representing a buffer to read the packet data into.
 /// @param Length A pointer representing the length of Buffer. If Length is larger than the actual data length,
 ///               the actual data length is returned.
@@ -308,6 +310,7 @@ NTSTATUS
 HvVmbusChannelReadPacket(
   IN     PHVCHANNEL_DATA      ChannelData,
   IN OUT PVMBUS_PACKET_HEADER Header OPTIONAL,
+  IN OUT PULONG               HeaderLength OPTIONAL,
   IN OUT PVOID                Data,
   IN OUT PULONG               Length
   );

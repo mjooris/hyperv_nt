@@ -23,6 +23,7 @@ HvpHidChannelCallback(
   ULONG                     elementsRead;
 
   VMBUS_PACKET_HEADER       pktHeader;
+  ULONG                     pktHeaderLength;
   NTSTATUS                  ntStatus;
 
   pipeMessage = HidData->PacketBuffer;
@@ -34,10 +35,12 @@ HvpHidChannelCallback(
     //
     // Read the packet.
     //
+    pktHeaderLength = sizeof (pktHeader);
     pipeMessageLength = HidData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
       ChannelData,
       &pktHeader,
+      &pktHeaderLength,
       pipeMessage,
       &pipeMessageLength
     );

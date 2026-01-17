@@ -331,6 +331,7 @@ NTSTATUS
 HvVmbusChannelReadPacket(
   IN     PHVCHANNEL_DATA      ChannelData,
   IN OUT PVMBUS_PACKET_HEADER Header OPTIONAL,
+  IN OUT PULONG               HeaderLength OPTIONAL,
   IN OUT PVOID                Data,
   IN OUT PULONG               Length
   )
@@ -348,6 +349,9 @@ HvVmbusChannelReadPacket(
   // Peek into the ring and get the packet header.
   //
   if (Header != NULL) {
+    if ((HeaderLength == NULL) || (*HeaderLength < sizeof (*pktHeaderPtr))) {
+      return STATUS_INVALID_PARAMETER;
+    }
     pktHeaderPtr = Header;
   } else {
     pktHeaderPtr = &pktHeader;
@@ -367,9 +371,19 @@ HvVmbusChannelReadPacket(
   }
   pktDataLength = pktTotalLength - pktHeaderLength;
 
+  HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "Packet type %u, hdr len: 0x%X, tot len: 0x%X",
+    pktHeaderPtr->Type, pktHeaderLength, pktTotalLength);
+
   //
-  // Check the buffer length is large enough.
+  // Check the buffer lengths are large enough.
   //
+  if (HeaderLength != NULL) {
+    if (*HeaderLength < pktHeaderLength) {
+      *HeaderLength = pktHeaderLength;
+      return STATUS_INSUFFICIENT_RESOURCES;
+    }
+    *HeaderLength = pktHeaderLength;
+  }
   if (*Length < pktDataLength) {
     *Length = pktDataLength;
     return STATUS_INSUFFICIENT_RESOURCES;
@@ -378,6 +392,7 @@ HvVmbusChannelReadPacket(
 
   //
   // Lock the RX ring.
+  // Read the header data if the header is larger than a standard header.
   // Read the rest of the packet data.
   // Read past the shifted read index.
   //
@@ -391,7 +406,11 @@ HvVmbusChannelReadPacket(
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "Current RX read index: 0x%X, RX write index: 0x%X",
     ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
 
-  rxReadIndexNew = HviVmbusChannelSeekRxRing(ChannelData, rxReadIndexNew, sizeof (*pktHeaderPtr));
+  if ((Header != NULL) & (pktHeaderLength > sizeof (*pktHeaderPtr))) {
+    rxReadIndexNew = HvpVmbusChannelReadRxRing(ChannelData, rxReadIndexNew, pktHeaderLength, Header, pktHeaderLength);
+  } else {
+    rxReadIndexNew = HviVmbusChannelSeekRxRing(ChannelData, rxReadIndexNew, pktHeaderLength);
+  }
   rxReadIndexNew = HvpVmbusChannelReadRxRing(ChannelData, rxReadIndexNew, *Length, Data, *Length);
   rxReadIndexNew = HviVmbusChannelSeekRxRing(ChannelData, rxReadIndexNew, sizeof (ULONGLONG));
 
@@ -609,10 +628,6 @@ HvVmbusChannelWriteGpaPacket(
     ChannelData->TxRing->GuestToHostInterruptCount++;
     HvpVmbusChannelSignal(ChannelData);
   }
-
-  KeStallExecutionProcessor(1000);
-    HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X, imask: 0x%X",
-    ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex, ChannelData->TxRing->InterruptMask);
 
   return STATUS_SUCCESS;
 }
