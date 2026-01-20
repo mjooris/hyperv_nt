@@ -37,4 +37,4 @@ jobs:
           path: |
             build/hvvmbus/Debug/hvvmbus.sys
             build/hvic/Debug/hvic.sys
-            build/hvhid/Debug/hvhid.sys
+            build/hvmouse/Debug/hvmouse.sys
