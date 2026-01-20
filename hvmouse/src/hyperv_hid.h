@@ -100,7 +100,7 @@ typedef struct {
   // Absolute Y coordinate.
   USHORT  Y;
   // Vertical wheel position.
-  CHAR    Wheel;
+  UCHAR   Wheel;
   // ?
   CHAR    Pan;
 } HID_ABS_INPUT_REPORT, *PHID_ABS_INPUT_REPORT;

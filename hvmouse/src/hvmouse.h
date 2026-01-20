@@ -17,7 +17,7 @@
 
 #define HV_MOUSE_RING_SIZE        0x8000
 #define HV_MOUSE_BUFFER_SIZE      256
-#define HV_MOUSE_TIMEOUT          20000
+#define HV_MOUSE_TIMEOUT          10000
 
 #define HV_MOUSE_PROTO_REQUEST_TRANS_ID   0xCAFECAFE
 
@@ -30,6 +30,8 @@ typedef struct {
   PDEVICE_OBJECT  VmbusDeviceObject;
   // Pointer to VMBus channel data
   PHVCHANNEL_DATA ChannelData;
+  // Debugging level.
+  ULONG           DebugLevel;
 
   // Packet buffer.
   PVOID           PacketBuffer;
@@ -56,6 +58,19 @@ typedef struct {
   UCHAR             LastButtons;
 } HV_MOUSE_DATA, *PHV_MOUSE_DATA;
 
+#define HV_MOUSE_DBG_ALL    0
+#define HV_MOUSE_DBG_INIT   BIT0
+#define HV_MOUSE_DBG_BTNS   BIT1
+#define HV_MOUSE_DBG_XY     BIT2
+
+#if DBG
+#define HvMouseDbgPrint(mouseData, level, fmt, ...) { \
+  if ((level == HV_MOUSE_DBG_ALL) || (mouseData->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
+}
+#else
+#define HvMouseDbgPrint(mouseData, level, fmt, ...)
+#endif
+
 /// @brief Callback function invoked when new mouse packets get received.
 /// @param ChannelData A pointer to the VMBus channel data.
 /// @param MouseData A pointer to the mouse driver state.
@@ -79,6 +94,16 @@ HvpMouseConnect(
 /// @return A status code indicating the function result.
 NTSTATUS
 HvpMouseInitialize(
+  IN OUT PHV_MOUSE_DATA   MouseData,
+  IN     PUNICODE_STRING  RegistryPath
+  );
+
+/// @brief Gets the driver parameters from the registry
+/// @param MouseData A pointer to the mouse driver state.
+/// @param RegistryPath The registry path for this driver.
+/// @return A status code indicating the function result.
+NTSTATUS
+HvpMouseQueryParameters(
   IN OUT PHV_MOUSE_DATA   MouseData,
   IN     PUNICODE_STRING  RegistryPath
   );
