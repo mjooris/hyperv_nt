@@ -1,24 +1,24 @@
 //
-// hvhid.c
-// Hyper-V HID mouse driver for Windows NT
+// hvmouse.c
+// Hyper-V mouse driver for Windows NT
 //
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#include "hvhid.h"
+#include "hvmouse.h"
 
 VOID
-HvpHidChannelCallback(
+HvpMouseChannelCallback(
   IN PHVCHANNEL_DATA  ChannelData,
-  IN PHV_HID_DATA     HidData
+  IN PHV_MOUSE_DATA   MouseData
   )
 {
   PHV_HID_PIPE_IN_MESSAGE   pipeMessage;
   ULONG                     pipeMessageLength;
   PHID_ABS_INPUT_REPORT     inputReport;
   PSERVICE_CALLBACK_ROUTINE mouseClassCallback;
-  PMOUSE_INPUT_DATA         mouseData;
-  PMOUSE_INPUT_DATA         mouseDataEnd;
+  PMOUSE_INPUT_DATA         inputData;
+  PMOUSE_INPUT_DATA         inputDataEnd;
   UCHAR                     buttonsDelta;
   ULONG                     elementsRead;
 
@@ -26,7 +26,7 @@ HvpHidChannelCallback(
   ULONG                     pktHeaderLength;
   NTSTATUS                  ntStatus;
 
-  pipeMessage = HidData->PacketBuffer;
+  pipeMessage = MouseData->PacketBuffer;
 
   //
   // Handle pending packets.
@@ -36,7 +36,7 @@ HvpHidChannelCallback(
     // Read the packet.
     //
     pktHeaderLength = sizeof (pktHeader);
-    pipeMessageLength = HidData->PacketBufferLength;
+    pipeMessageLength = MouseData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
       ChannelData,
       &pktHeader,
@@ -51,7 +51,9 @@ HvpHidChannelCallback(
       break;
     }
 
-    // Handle HID message.
+    //
+    // Handle only HID messages.
+    //
     if (pipeMessage->PipeHeader.Type != HvHidPipeMessageTypeData) {
       HvDbgPrint("Invalid pipe message type %u received", pipeMessage->PipeHeader.Type);
       continue;
@@ -59,73 +61,86 @@ HvpHidChannelCallback(
     
     switch (pipeMessage->Header.Type) {
       case HvHidMessageTypeProtocolResponse:
+        //
         // Store protocol response and signal event.
-        RtlCopyMemory(&HidData->ProtocolResponse, &pipeMessage->ProtocolResponse, sizeof (HidData->ProtocolResponse));
-        HvSetEvent(&HidData->ProtocolResponseEvent);
+        //
+        RtlCopyMemory(&MouseData->ProtocolResponse, &pipeMessage->ProtocolResponse, sizeof (MouseData->ProtocolResponse));
+        HvSetEvent(&MouseData->ProtocolResponseEvent);
         break;
 
       case HvHidMessageTypeInitialDeviceInfo:
+        //
         // Store device info and signal event.
-        HidData->InitialDeviceInfo = ExAllocatePool(NonPagedPool, pipeMessage->Header.Length);
-        if (HidData->InitialDeviceInfo != NULL) {
-          RtlCopyMemory(HidData->InitialDeviceInfo, &pipeMessage->DeviceInfo, pipeMessage->Header.Length);
+        //
+        MouseData->InitialDeviceInfo = ExAllocatePool(NonPagedPool, pipeMessage->Header.Length);
+        if (MouseData->InitialDeviceInfo != NULL) {
+          RtlCopyMemory(MouseData->InitialDeviceInfo, &pipeMessage->DeviceInfo, pipeMessage->Header.Length);
         }
-        HvSetEvent(&HidData->InitialDeviceInfoEvent);
+        HvSetEvent(&MouseData->InitialDeviceInfoEvent);
         break;
 
       case HvHidMessageTypeInputReport:
-        // Ensure the class driver has connected.
-        if ((HidData->MouseEnableCount == 0) || HidData->MouseClassConnection.ClassService == NULL) {
+        //
+        // Ensure the class driver has connected and validate the input report.
+        //
+        if ((MouseData->MouseEnableCount == 0) || MouseData->MouseClassConnection.ClassService == NULL) {
           break;
         }
 
-        // Handle new HID input report.
-        if (pipeMessage->InputReport.Header.Length < sizeof (HID_ABS_INPUT_REPORT)) {
+        if (pipeMessage->InputReport.Header.Length < sizeof (*inputReport)) {
           break;
         }
         inputReport = (PHID_ABS_INPUT_REPORT) pipeMessage->InputReport.Data;
 
+        //
         // Build new mouse data.
-        mouseData    = &HidData->MouseData;
-        mouseDataEnd = mouseData;
-        mouseDataEnd++;
+        //
+        inputData    = &MouseData->InputData;
+        inputDataEnd = inputData;
+        inputDataEnd++;
 
+        //
         // Process mouse button states.
-        mouseData->Buttons = 0;
-        if (HidData->LastButtons ^ inputReport->Buttons) {
-          buttonsDelta = inputReport->Buttons ^ HidData->LastButtons;
+        //
+        inputData->Buttons = 0;
+        if (MouseData->LastButtons ^ inputReport->Buttons) {
+          buttonsDelta = inputReport->Buttons ^ MouseData->LastButtons;
 
           // Button 1.
           if (buttonsDelta & BIT0) {
-            mouseData->ButtonFlags |= (inputReport->Buttons & BIT0) ? MOUSE_BUTTON_1_DOWN : MOUSE_BUTTON_1_UP;
+            inputData->ButtonFlags |= (inputReport->Buttons & BIT0) ? MOUSE_BUTTON_1_DOWN : MOUSE_BUTTON_1_UP;
           }
           // Button 2.
           if (buttonsDelta & BIT1) {
-            mouseData->ButtonFlags |= (inputReport->Buttons & BIT1) ? MOUSE_BUTTON_2_DOWN : MOUSE_BUTTON_2_UP;
+            inputData->ButtonFlags |= (inputReport->Buttons & BIT1) ? MOUSE_BUTTON_2_DOWN : MOUSE_BUTTON_2_UP;
           }
           // Button 3.
           if (buttonsDelta & BIT2) {
-            mouseData->ButtonFlags |= (inputReport->Buttons & BIT2) ? MOUSE_BUTTON_3_DOWN : MOUSE_BUTTON_3_UP;
+            inputData->ButtonFlags |= (inputReport->Buttons & BIT2) ? MOUSE_BUTTON_3_DOWN : MOUSE_BUTTON_3_UP;
           }
 
-          HidData->LastButtons = inputReport->Buttons;
+          MouseData->LastButtons = inputReport->Buttons;
         }
 
+        //
         // Get the X and Y absolute movements.
         // TODO: Can a 2 multipler always be used regardless of screen res? Tested at default 640x480.
-        mouseData->Flags = MOUSE_MOVE_ABSOLUTE;
-        mouseData->LastX = inputReport->X * 2;
-        mouseData->LastY = inputReport->Y * 2;
+        //
+        inputData->Flags = MOUSE_MOVE_ABSOLUTE;
+        inputData->LastX = inputReport->X * 2;
+        inputData->LastY = inputReport->Y * 2;
 
-        mouseData->ButtonData = inputReport->Wheel;
+        inputData->ButtonData = inputReport->Wheel;
         if (inputReport->Wheel != 0) {
-          mouseData->ButtonFlags |= MOUSE_WHEEL; // TODO need to actually verify wheel functions.
+          inputData->ButtonFlags |= MOUSE_WHEEL; // TODO need to actually verify wheel functions.
           HvDbgPrint("Wheel change: %d", inputReport->Wheel);
         }
 
-        // Get the callback.
-        mouseClassCallback = (PSERVICE_CALLBACK_ROUTINE) HidData->MouseClassConnection.ClassService;
-        mouseClassCallback(HidData->MouseClassConnection.ClassDeviceObject, mouseData, mouseDataEnd, &elementsRead);
+        //
+        // Invoke the mouse class callback.
+        //
+        mouseClassCallback = (PSERVICE_CALLBACK_ROUTINE) MouseData->MouseClassConnection.ClassService;
+        mouseClassCallback(MouseData->MouseClassConnection.ClassDeviceObject, inputData, inputDataEnd, &elementsRead);
         break;
 
       default:
@@ -136,8 +151,8 @@ HvpHidChannelCallback(
 }
 
 NTSTATUS
-HvpHidConnect(
-  IN OUT PHV_HID_DATA HidData
+HvpMouseConnect(
+  IN OUT PHV_MOUSE_DATA MouseData
   )
 {
   HV_HID_PIPE_OUT_MESSAGE pipeMessage;
@@ -145,13 +160,15 @@ HvpHidConnect(
 
   HV_HID_VERSION mouseVersion = HV_HID_VERSION_V2_0;
 
+  //
   // Open the channel.
+  //
   ntStatus = HvVmbusChannelOpen(
-    HidData->ChannelData,
-    HV_HID_RING_SIZE,
-    HV_HID_RING_SIZE,
-    (PHVCHANNEL_CALLBACK) HvpHidChannelCallback,
-    HidData
+    MouseData->ChannelData,
+    HV_MOUSE_RING_SIZE,
+    HV_MOUSE_RING_SIZE,
+    (PHVCHANNEL_CALLBACK) HvpMouseChannelCallback,
+    MouseData
   );
   if (!NT_SUCCESS(ntStatus)) {
     HvDbgPrint("Failed to open channel (0x%X)", ntStatus);
@@ -164,16 +181,18 @@ HvpHidConnect(
   pipeMessage.Header.Length           = pipeMessage.PipeHeader.Length - sizeof (pipeMessage.Header);
   pipeMessage.ProtocolRequest.Version = mouseVersion;
 
+  //
   // Initial device info will be received unsolicated after the protocol response comes back.
-  HidData->InitialDeviceInfo = NULL;
+  //
+  MouseData->InitialDeviceInfo = NULL;
   
-  HvResetEvent(&HidData->ProtocolResponseEvent);
-  HvResetEvent(&HidData->InitialDeviceInfoEvent);
+  HvResetEvent(&MouseData->ProtocolResponseEvent);
+  HvResetEvent(&MouseData->InitialDeviceInfoEvent);
   ntStatus = HvVmbusChannelWritePacket(
-    HidData->ChannelData,
+    MouseData->ChannelData,
     VmbusPacketTypeDataInband,
     TRUE,
-    HV_HID_PROTO_REQUEST_TRANS_ID,
+    HV_MOUSE_PROTO_REQUEST_TRANS_ID,
     &pipeMessage,
     sizeof (pipeMessage.PipeHeader) + pipeMessage.PipeHeader.Length
   );
@@ -181,38 +200,44 @@ HvpHidConnect(
     return ntStatus;
   }
 
+  //
   // Wait for protocol response to be received.
-  if (!HvWaitEvent(&HidData->ProtocolResponseEvent, HV_HID_TIMEOUT)) {
+  //
+  if (!HvWaitEvent(&MouseData->ProtocolResponseEvent, HV_MOUSE_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for protocol response");
     return STATUS_TIMEOUT;
   }
 
   HvDbgPrint("Got HID protocol version %u.%u response status: 0x%X",
-    HidData->ProtocolResponse.Version.Major,
-    HidData->ProtocolResponse.Version.Minor,
-    HidData->ProtocolResponse.Status
+    MouseData->ProtocolResponse.Version.Major,
+    MouseData->ProtocolResponse.Version.Minor,
+    MouseData->ProtocolResponse.Status
   );
-  if (HidData->ProtocolResponse.Status == 0) {
+  if (MouseData->ProtocolResponse.Status == 0) {
     return STATUS_IO_DEVICE_ERROR;
   }
 
+  //
   // Wait for initial device info to be received.
-  if (!HvWaitEvent(&HidData->InitialDeviceInfoEvent, HV_HID_TIMEOUT)) {
+  //
+  if (!HvWaitEvent(&MouseData->InitialDeviceInfoEvent, HV_MOUSE_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for device info");
     return STATUS_TIMEOUT;
   }
 
-  // Send device info acknowledgment.
+  //
+  // Send device info acknowledgment to Hyper-V.
+  //
   pipeMessage.PipeHeader.Type   = HvHidPipeMessageTypeData;
   pipeMessage.PipeHeader.Length = sizeof (pipeMessage.DeviceInfoAck);
   pipeMessage.Header.Type       = HvHidMessageTypeInitialDeviceInfoAck;
   pipeMessage.Header.Length     = pipeMessage.PipeHeader.Length - sizeof (pipeMessage.Header);
   
   ntStatus = HvVmbusChannelWritePacket(
-    HidData->ChannelData,
+    MouseData->ChannelData,
     VmbusPacketTypeDataInband,
     TRUE,
-    HV_HID_PROTO_REQUEST_TRANS_ID,
+    HV_MOUSE_PROTO_REQUEST_TRANS_ID,
     &pipeMessage,
     sizeof (pipeMessage.PipeHeader) + pipeMessage.PipeHeader.Length
   );
@@ -221,42 +246,48 @@ HvpHidConnect(
   }
 
   HvDbgPrint("Hyper-V Mouse VenID: 0x%04X ProdID: 0x%04X, version 0x%X",
-    HidData->InitialDeviceInfo->Info.VendorId,
-    HidData->InitialDeviceInfo->Info.ProductId,
-    HidData->InitialDeviceInfo->Info.Version
+    MouseData->InitialDeviceInfo->Info.VendorId,
+    MouseData->InitialDeviceInfo->Info.ProductId,
+    MouseData->InitialDeviceInfo->Info.Version
   );
 
-  HvDbgPrint("Connected to Hyper-V HID device");
+  HvDbgPrint("Connected to Hyper-V mouse device");
   return STATUS_SUCCESS;
 }
 
 NTSTATUS
-HvpHidInitialize(
-  IN OUT PHV_HID_DATA     HidData,
+HvpMouseInitialize(
+  IN OUT PHV_MOUSE_DATA   MouseData,
   IN     PUNICODE_STRING  RegistryPath
   )
 {
   UNICODE_STRING    deviceName;
   UNICODE_STRING    deviceNameSuffix;
-  NTSTATUS                ntStatus;
+  NTSTATUS          ntStatus;
 
-  // Initialize synchronous events.
-  HvInitializeEvent(&HidData->ProtocolResponseEvent);
-  HvInitializeEvent(&HidData->InitialDeviceInfoEvent);
+  //
+  // Initialize synchronous events and the packet buffer.
+  //
+  HvInitializeEvent(&MouseData->ProtocolResponseEvent);
+  HvInitializeEvent(&MouseData->InitialDeviceInfoEvent);
 
-  HidData->PacketBufferLength = HV_HID_BUFFER_SIZE;
-  HidData->PacketBuffer       = ExAllocatePool(NonPagedPool, HidData->PacketBufferLength);
-  if (HidData->PacketBuffer == NULL) {
-    return STATUS_INSUFFICIENT_RESOURCES;
-  }
-
-  // Connect to Hyper-V HID device.
-  ntStatus = HvpHidConnect(HidData);
+  MouseData->PacketBufferLength = HV_MOUSE_BUFFER_SIZE;
+  ntStatus = HvAllocateBuffer(MouseData->PacketBufferLength, &MouseData->PacketBuffer, NULL);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
 
+  //
+  // Connect to Hyper-V mouse device.
+  //
+  ntStatus = HvpMouseConnect(MouseData);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
+  }
+
+  //
   // Create device name suffix buffer.
+  //
   RtlInitUnicodeString(&deviceNameSuffix, NULL);
   deviceNameSuffix.MaximumLength = POINTER_PORTS_MAXIMUM * sizeof(WCHAR);
   deviceNameSuffix.MaximumLength += sizeof(UNICODE_NULL);
@@ -266,7 +297,9 @@ HvpHidInitialize(
   }
   RtlZeroMemory(deviceNameSuffix.Buffer, deviceNameSuffix.MaximumLength);
 
+  //
   // Create device name buffer.
+  //
   RtlInitUnicodeString(&deviceName, NULL);
   deviceName.MaximumLength = sizeof (DD_POINTER_PORT_DEVICE_NAME_U) + deviceNameSuffix.MaximumLength;
   deviceName.MaximumLength += sizeof(UNICODE_NULL);
@@ -284,9 +317,13 @@ HvpHidInitialize(
     return ntStatus;
   }
 
+  //
   // Loop through all possible pointer device names while creating device object.
+  //
   for (ULONG i = 0; i < POINTER_PORTS_MAXIMUM; i++) {
+    //
     // Build out device name.
+    //
     ntStatus = RtlIntegerToUnicodeString(i, 10, &deviceNameSuffix);
     if (!NT_SUCCESS(ntStatus)) {
       break;
@@ -297,21 +334,23 @@ HvpHidInitialize(
     }
 
     ntStatus = IoCreateDevice(
-      HidData->DriverObject,
-      sizeof (HV_HID_DATA),
+      MouseData->DriverObject,
+      sizeof (*MouseData),
       &deviceName,
       FILE_DEVICE_8042_PORT,
       0,
       FALSE,
-      &HidData->DeviceObject
+      &MouseData->DeviceObject
     );
     if (NT_SUCCESS(ntStatus)) {
-      HvDbgPrint("Created Hyper-V HID device at %ws", deviceName.Buffer);
-      HidData->DeviceObject->DeviceExtension = HidData;
+      HvDbgPrint("Created Hyper-V mouse device at %ws", deviceName.Buffer);
+      MouseData->DeviceObject->DeviceExtension = MouseData;
       break;
     }
 
+    //
     // Decrement the device name length and try the next name.
+    //
     deviceName.Length -= deviceNameSuffix.Length;
   }
 
@@ -321,7 +360,9 @@ HvpHidInitialize(
     return ntStatus;
   }
 
+  //
   // Set registry device map.
+  //
   ntStatus = RtlWriteRegistryValue(
     RTL_REGISTRY_DEVICEMAP,
     DD_POINTER_PORT_BASE_NAME_U,
@@ -340,12 +381,14 @@ HvpHidInitialize(
 }
 
 NTSTATUS
-HvHidDispatchCreateClose(
+HvMouseDispatchCreateClose(
   IN PDEVICE_OBJECT DeviceObject,
   IN PIRP           Irp
   )
 {
-  // Complete request right away.
+  //
+  // Complete request right away (no action).
+  //
   Irp->IoStatus.Information = 0;
   Irp->IoStatus.Status = STATUS_SUCCESS;
   IoCompleteRequest(Irp, IO_NO_INCREMENT);
@@ -354,17 +397,17 @@ HvHidDispatchCreateClose(
 }
 
 NTSTATUS
-HvHidDispatchInternalDeviceControl(
+HvMouseDispatchInternalDeviceControl(
   IN PDEVICE_OBJECT DeviceObject,
   IN PIRP           Irp
   )
 {
-  PHV_HID_DATA        hidData;
+  PHV_MOUSE_DATA      mouseData;
   PIO_STACK_LOCATION  irpSp;
   PMOUSE_ATTRIBUTES   mouseAttributes;
   NTSTATUS            ntStatus;
 
-  hidData = (PHV_HID_DATA) DeviceObject->DeviceExtension;
+  mouseData = (PHV_MOUSE_DATA) DeviceObject->DeviceExtension;
   Irp->IoStatus.Information = 0;
   irpSp = IoGetCurrentIrpStackLocation(Irp);
 
@@ -373,22 +416,26 @@ HvHidDispatchInternalDeviceControl(
   HvDbgPrint("I/O control code: 0x%X", irpSp->Parameters.DeviceIoControl.IoControlCode);
   switch (irpSp->Parameters.DeviceIoControl.IoControlCode) {
     case IOCTL_INTERNAL_MOUSE_CONNECT:
+      //
       // Ensure class driver has not already connected previously.
       // Ensure buffer is large enough.
-      if (hidData->MouseClassConnection.ClassService != NULL) {
+      //
+      if (mouseData->MouseClassConnection.ClassService != NULL) {
         ntStatus = STATUS_SHARING_VIOLATION;
         break;
       }
-      if (irpSp->Parameters.DeviceIoControl.InputBufferLength < sizeof (hidData->MouseClassConnection)) {
+      if (irpSp->Parameters.DeviceIoControl.InputBufferLength < sizeof (mouseData->MouseClassConnection)) {
         ntStatus = STATUS_INVALID_PARAMETER;
         break;
       }
 
+      //
       // Store the class connection data.
+      //
       RtlCopyMemory(
-        &hidData->MouseClassConnection,
+        &mouseData->MouseClassConnection,
         irpSp->Parameters.DeviceIoControl.Type3InputBuffer,
-        sizeof (hidData->MouseClassConnection)
+        sizeof (mouseData->MouseClassConnection)
       );
       break;
 
@@ -397,34 +444,36 @@ HvHidDispatchInternalDeviceControl(
       break;
 
     case IOCTL_INTERNAL_MOUSE_ENABLE:
-      if (hidData->MouseEnableCount == 0xFFFFFFFF) {
+      if (mouseData->MouseEnableCount == 0xFFFFFFFF) {
         ntStatus = STATUS_DEVICE_DATA_ERROR;
         break;
       }
 
-      InterlockedIncrement(&hidData->MouseEnableCount);
+      InterlockedIncrement(&mouseData->MouseEnableCount);
       break;
 
     case IOCTL_INTERNAL_MOUSE_DISABLE:
-      if (hidData->MouseEnableCount == 0) {
+      if (mouseData->MouseEnableCount == 0) {
         ntStatus = STATUS_DEVICE_DATA_ERROR;
         break;
       }
 
-      InterlockedDecrement(&hidData->MouseEnableCount);
+      InterlockedDecrement(&mouseData->MouseEnableCount);
       break;
 
     case IOCTL_MOUSE_QUERY_ATTRIBUTES:
-      if (irpSp->Parameters.DeviceIoControl.OutputBufferLength < sizeof (MOUSE_ATTRIBUTES)) {
+      if (irpSp->Parameters.DeviceIoControl.OutputBufferLength < sizeof (*mouseAttributes)) {
         ntStatus = STATUS_BUFFER_TOO_SMALL;
         break;
       }
 
+      //
       // Fill out mouse attributes.
-      mouseAttributes = (PMOUSE_ATTRIBUTES) Irp->AssociatedIrp.SystemBuffer;
-      RtlZeroMemory(mouseAttributes, sizeof (MOUSE_ATTRIBUTES));
-
       // Appear as a 3 button mouse with wheel.
+      //
+      mouseAttributes = (PMOUSE_ATTRIBUTES) Irp->AssociatedIrp.SystemBuffer;
+      RtlZeroMemory(mouseAttributes, sizeof (*mouseAttributes));
+
       mouseAttributes->InputDataQueueLength = 2;
       mouseAttributes->MouseIdentifier      = WHEELMOUSE_I8042_HARDWARE;
       mouseAttributes->NumberOfButtons      = 3;
@@ -450,32 +499,38 @@ DriverEntry(
 {
   PDEVICE_OBJECT  vmbusDeviceObject;
   ULONG           channelId;
-  PHV_HID_DATA    hidData;
+  PHV_MOUSE_DATA  mouseData;
   NTSTATUS        ntStatus;
 
   GUID vmbusMouseId = VMBUS_ID_MOUSE;
 
-  HvDbgPrint("Hyper-V HID driver starting");
+  HvDbgPrint("Hyper-V mouse driver starting");
 
+  //
   // Ensure the driver is running on Hyper-V.
+  //
   ntStatus = HvDetectHyperV();
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
 
+  //
   // Get VMBus device object.
+  //
   ntStatus = HvVmbusGetDeviceObject(&vmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
 
-  // Create HID data.
-  hidData = ExAllocatePool(NonPagedPool, sizeof (HV_HID_DATA));
-  if (hidData == NULL) {
-    return STATUS_INSUFFICIENT_RESOURCES;
+  //
+  // Create mouse driver state data
+  //
+  ntStatus = HvAllocateBuffer(sizeof (*mouseData), &mouseData, NULL);
+  if (!NT_SUCCESS(ntStatus)) {
+    return ntStatus;
   }
-  hidData->DriverObject       = DriverObject;
-  hidData->VmbusDeviceObject  = vmbusDeviceObject;
+  mouseData->DriverObject       = DriverObject;
+  mouseData->VmbusDeviceObject  = vmbusDeviceObject;
 
   // Locate HID device object.
   channelId = 0;
@@ -483,28 +538,28 @@ DriverEntry(
     vmbusDeviceObject,
     vmbusMouseId,
     &channelId,
-    &hidData->ChannelData
+    &mouseData->ChannelData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to get HID VMBus channel device object (0x%X)", ntStatus);
+    HvDbgPrint("Failed to get mouse VMBus channel device object (0x%X)", ntStatus);
     return ntStatus;
   }
 
-  hidData->MouseEnableCount = 0;
-  RtlZeroMemory(&hidData->MouseClassConnection, sizeof (hidData->MouseClassConnection));
-  RtlZeroMemory(&hidData->MouseData, sizeof (hidData->MouseData));
+  mouseData->MouseEnableCount = 0;
+  RtlZeroMemory(&mouseData->MouseClassConnection, sizeof (mouseData->MouseClassConnection));
+  RtlZeroMemory(&mouseData->InputData, sizeof (mouseData->InputData));
 
   // Configure dispatch table.
-  DriverObject->MajorFunction[IRP_MJ_CREATE]                  = HvHidDispatchCreateClose;
-  DriverObject->MajorFunction[IRP_MJ_CLOSE]                   = HvHidDispatchCreateClose;
-  DriverObject->MajorFunction[IRP_MJ_INTERNAL_DEVICE_CONTROL] = HvHidDispatchInternalDeviceControl;
+  DriverObject->MajorFunction[IRP_MJ_CREATE]                  = HvMouseDispatchCreateClose;
+  DriverObject->MajorFunction[IRP_MJ_CLOSE]                   = HvMouseDispatchCreateClose;
+  DriverObject->MajorFunction[IRP_MJ_INTERNAL_DEVICE_CONTROL] = HvMouseDispatchInternalDeviceControl;
 
-  ntStatus = HvpHidInitialize(hidData, RegistryPath);
+  ntStatus = HvpMouseInitialize(mouseData, RegistryPath);
   if (!NT_SUCCESS(ntStatus)) {
     HvDbgPrint("Failed to init (0x%X)", ntStatus);
     return ntStatus;
   }
 
-  HvDbgPrint("Hyper-V HID driver started");
+  HvDbgPrint("Hyper-V mouse driver started");
   return STATUS_SUCCESS;
 }

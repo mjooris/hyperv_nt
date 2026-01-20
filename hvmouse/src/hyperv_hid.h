@@ -8,7 +8,6 @@
 #ifndef _HV_HYPERV_HID_
 #define _HV_HYPERV_HID_
 
-#include <ntdef.h>
 #include "vmbus.h"
 
 #pragma pack(push, 1)

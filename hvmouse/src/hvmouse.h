@@ -1,12 +1,12 @@
 //
-// hvhid.h
+// hvmouse.h
 // Hyper-V HID mouse driver for Windows NT
 //
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#ifndef _HV_HID_
-#define _HV_HID_
+#ifndef _HV_MOUSE_
+#define _HV_MOUSE_
 
 #include <ntddk.h>
 #include <kbdmou.h>
@@ -15,11 +15,11 @@
 #include "vmbus.h"
 #include "hyperv_hid.h"
 
-#define HV_HID_RING_SIZE      0x8000
-#define HV_HID_BUFFER_SIZE    256
-#define HV_HID_TIMEOUT        20000
+#define HV_MOUSE_RING_SIZE        0x8000
+#define HV_MOUSE_BUFFER_SIZE      256
+#define HV_MOUSE_TIMEOUT          20000
 
-#define HV_HID_PROTO_REQUEST_TRANS_ID   0xCAFECAFE
+#define HV_MOUSE_PROTO_REQUEST_TRANS_ID   0xCAFECAFE
 
 typedef struct {
   // Pointer to the driver object.
@@ -51,35 +51,35 @@ typedef struct {
   // Mouse enable count from mouse class.
   ULONG             MouseEnableCount;
   // Mouse data to be passed to mouse class driver callback.
-  MOUSE_INPUT_DATA  MouseData;
+  MOUSE_INPUT_DATA  InputData;
   // Last button states.
   UCHAR             LastButtons;
-} HV_HID_DATA, *PHV_HID_DATA;
+} HV_MOUSE_DATA, *PHV_MOUSE_DATA;
 
 /// @brief Callback function invoked when new mouse packets get received.
 /// @param ChannelData A pointer to the VMBus channel data.
-/// @param HidData A pointer to the HID driver state.
+/// @param MouseData A pointer to the mouse driver state.
 VOID
-HvpHidChannelCallback(
+HvpMouseChannelCallback(
   IN PHVCHANNEL_DATA  ChannelData,
-  IN PHV_HID_DATA     HidData
+  IN PHV_MOUSE_DATA   MouseData
   );
 
-/// @brief Connects to the Hyper-V HID mouse service
-/// @param HidData A pointer to the HID driver state.
+/// @brief Connects to the Hyper-V mouse service.
+/// @param MouseData A pointer to the mouse driver state.
 /// @return A status code indicating the function result.
 NTSTATUS
-HvpHidConnect(
-  IN OUT PHV_HID_DATA HidData
+HvpMouseConnect(
+  IN OUT PHV_MOUSE_DATA MouseData
   );
 
-/// @brief Initializes the Hyper-V HID mouse driver.
-/// @param HidData A pointer to the HID driver state.
+/// @brief Initializes the Hyper-V mouse driver.
+/// @param MouseData A pointer to the mouse driver state.
 /// @param RegistryPath The registry path for this driver.
 /// @return A status code indicating the function result.
 NTSTATUS
-HvpHidInitialize(
-  IN OUT PHV_HID_DATA     HidData,
+HvpMouseInitialize(
+  IN OUT PHV_MOUSE_DATA   MouseData,
   IN     PUNICODE_STRING  RegistryPath
   );
 
@@ -88,7 +88,7 @@ HvpHidInitialize(
 /// @param Irp A pointer to the I/O request packet.
 /// @return Always returns STATUS_SUCCESS.
 NTSTATUS
-HvHidDispatchCreateClose(
+HvMouseDispatchCreateClose(
   IN PDEVICE_OBJECT DeviceObject,
   IN PIRP           Irp
   );
@@ -98,12 +98,12 @@ HvHidDispatchCreateClose(
 /// @param Irp A pointer to the I/O request packet.
 /// @return A status code indicating the function result.
 NTSTATUS
-HvHidDispatchInternalDeviceControl(
+HvMouseDispatchInternalDeviceControl(
   IN PDEVICE_OBJECT DeviceObject,
   IN PIRP           Irp
   );
 
-/// @brief Hyper-V HID mouse driver entry point.
+/// @brief Hyper-V mouse driver entry point.
 /// @param DriverObject A pointer to the driver object.
 /// @param RegistryPath The registry path for this driver.
 /// @return STATUS_SUCCESS if the driver was successfully initialized.
