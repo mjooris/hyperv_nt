@@ -1,6 +1,6 @@
 //
 // hvmouse.h
-// Hyper-V HID mouse driver for Windows NT
+// Hyper-V mouse driver for Windows NT
 //
 // Copyright © 2026 John Davis. All rights reserved.
 //

@@ -1,0 +1,140 @@
+;-------------------------------------------------------------------------
+; hvmouse.inf
+;
+; Installation INF for Hyper-V Mouse on Windows NT 4.0
+; Copyright (c) 2026 John Davis. All rights reserved.
+;
+;-------------------------------------------------------------------------
+[Version]
+Signature   = "$Windows NT$"
+Class       = Mouse
+ClassGUID   = {4D36E96F-E325-11CE-BFC1-08002BE10318}
+Provider    = %HyperV%
+
+;
+; Drivers installed to System32/drivers folder.
+;
+[DestinationDirs]
+DefaultDestDir = 12
+
+;
+; Driver information.
+;
+[Manufacturer]
+%HyperV% = hyperv_nt
+
+[hyperv_nt]
+%HyperVMouse% = hvmouse
+
+;
+; Install information for mouse port driver and mouse class driver.
+;
+[hvmouse]
+CopyFiles = hvmouse_CopyFiles, mouclass_CopyFiles, hvvmbus_CopyFiles, hvic_CopyFiles
+
+[hvmouse_CopyFiles]
+hvmouse.sys
+
+[hvmouse.Services]
+AddService = hvmouse, 0x00000002, hvmouse_Service_Inst, hvmouse_EventLog_Inst ; Hyper-V mouse driver
+AddService = mouclass, , mouclass_Service_Inst, mouclass_EventLog_Inst        ; Mouse class driver
+AddService = hvvmbus, 0x00000002, hvvmbus_Service_Inst, hvvmbus_EventLog_Inst ; Hyper-V VMBus driver
+AddService = hvic, 0x00000002, hvic_Service_Inst, hvic_EventLog_Inst          ; Hyper-V integration components driver
+
+[hvmouse_Service_Inst]
+DisplayName     = %hvmouse.SvcDesc%
+ServiceType     = 1                  ; SERVICE_KERNEL_DRIVER
+StartType       = 1                  ; SERVICE_SYSTEM_START
+ErrorControl    = 1                  ; SERVICE_ERROR_NORMAL
+LoadOrderGroup  = Pointer Port
+ServiceBinary   = %12%\hvmouse.sys
+
+[hvmouse_EventLog_Inst]
+AddReg = hvmouse_EventLog_AddReg
+
+[hvmouse_EventLog_AddReg]
+HKR, , EventMessageFile, 0x00020000, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvmouse.sys"
+HKR, , TypesSupported, 0x00010001, 7
+
+[mouclass_CopyFiles]
+; mouclass.sys ; Always preinstalled with NT itself
+
+[mouclass_Service_Inst]
+DisplayName     = %mouclass.SvcDesc%
+ServiceType     = 1                  ; SERVICE_KERNEL_DRIVER
+StartType       = 1                  ; SERVICE_SYSTEM_START
+ErrorControl    = 1                  ; SERVICE_ERROR_NORMAL
+LoadOrderGroup  = Pointer Class
+ServiceBinary   = %12%\mouclass.sys
+
+[mouclass_EventLog_Inst]
+AddReg = mouclass_EventLog_AddReg
+
+[mouclass_EventLog_AddReg]
+HKR, , EventMessageFile, 0x00020000, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\mouclass.sys"
+HKR, , TypesSupported, 0x00010001, 7
+
+;
+; Source disk/files.
+;
+[SourceDisksNames]
+1 = %DiskID%,,,"..\"
+
+[SourceDisksFiles]
+hvmouse.sys = 1
+hvvmbus.sys = 1
+hvic.sys    = 1
+
+;
+; User visible strings
+;
+[Strings]
+DiskID            = "Hyper-V NT Driver Disk"
+HyperV            = "Microsoft Hyper-V"
+HyperVMouse       = "Microsoft Hyper-V Virtual Mouse"
+hvmouse.SvcDesc   = "Hyper-V Mouse Driver"
+mouclass.SvcDesc  = "Mouse Class Driver"
+hvvmbus.SvcDesc   = "Hyper-V VMBus Driver"
+hvic.SvcDesc      = "Hyper-V Integration Components Driver"
+
+;
+; Install information for VMBus driver.
+;
+[hvvmbus_CopyFiles]
+hvvmbus.sys
+
+[hvvmbus_Service_Inst]
+DisplayName     = %hvvmbus.SvcDesc%
+ServiceType     = 1                  ; SERVICE_KERNEL_DRIVER
+StartType       = 1                  ; SERVICE_SYSTEM_START
+ErrorControl    = 1                  ; SERVICE_ERROR_NORMAL
+LoadOrderGroup  = System Bus Extender
+ServiceBinary   = %12%\hvvmbus.sys
+
+[hvvmbus_EventLog_Inst]
+AddReg = hvvmbus_EventLog_AddReg
+
+[hvvmbus_EventLog_AddReg]
+HKR, , EventMessageFile, 0x00020000, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvvmbus.sys"
+HKR, , TypesSupported, 0x00010001, 7
+
+;
+; Install information for integration components.
+;
+[hvic_CopyFiles]
+hvic.sys
+
+[hvic_Service_Inst]
+DisplayName     = %hvic.SvcDesc%
+ServiceType     = 1                  ; SERVICE_KERNEL_DRIVER
+StartType       = 1                  ; SERVICE_SYSTEM_START
+ErrorControl    = 1                  ; SERVICE_ERROR_NORMAL
+LoadOrderGroup  = Extended base
+ServiceBinary   = %12%\hvic.sys
+
+[hvic_EventLog_Inst]
+AddReg = hvic_EventLog_AddReg
+
+[hvic_EventLog_AddReg]
+HKR, , EventMessageFile, 0x00020000, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvic.sys"
+HKR, , TypesSupported, 0x00010001, 7
