@@ -74,7 +74,7 @@ HvpSynicInit(
 
   // Get interrupt vector.
   VmbusData->InterruptVector = HalGetInterruptVector(
-    Internal,
+    Isa,
     0,
     HV_SYNIC_INTERRUPT,
     HV_SYNIC_INTERRUPT,
