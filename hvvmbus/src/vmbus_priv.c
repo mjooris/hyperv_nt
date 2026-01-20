@@ -300,12 +300,14 @@ HvpVmbusInit(
   // Initialize the SynIC and enable interrupts.
   ntStatus = HvpSynicInit(VmbusData);
   if (!NT_SUCCESS(ntStatus)) {
+    HvDbgPrint("Failed to init SynIC (0x%X)", ntStatus);
     return ntStatus;
   }
 
   // Establish a connection to the VMBus.
   ntStatus = HvpVmbusConnect(VmbusData);
   if (!NT_SUCCESS(ntStatus)) {
+    HvDbgPrint("Failed to connect to the VMBus (0x%X)", ntStatus);
     return ntStatus;
   }
 

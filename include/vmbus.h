@@ -449,7 +449,7 @@ typedef struct {
   // Packet flags.
   USHORT            Flags;
   // Transaction ID, typically used to match completion responses to requests.
-  ULONGLONG         TransactionId;
+  ULARGE_INTEGER    TransactionId;
 } VMBUS_PACKET_HEADER, *PVMBUS_PACKET_HEADER;
 
 typedef struct {

@@ -341,7 +341,7 @@ HvVmbusChannelReadPacket(
   ULONG                 pktHeaderLength;
   ULONG                 pktDataLength;
   ULONG                 pktTotalLength;
-  ULONG                 rxReadIndexNew;
+  ULONG                 readIndexNew;
   KIRQL                 irql;
   NTSTATUS              ntStatus;
 
@@ -402,22 +402,22 @@ HvVmbusChannelReadPacket(
     return STATUS_NOT_FOUND;
   }
 
-  rxReadIndexNew = ChannelData->RxRing->ReadIndex;
+  readIndexNew = ChannelData->RxRing->ReadIndex;
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "Current RX read index: 0x%X, RX write index: 0x%X",
     ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
 
   if ((Header != NULL) & (pktHeaderLength > sizeof (*pktHeaderPtr))) {
-    rxReadIndexNew = HvpVmbusChannelReadRxRing(ChannelData, rxReadIndexNew, pktHeaderLength, Header, pktHeaderLength);
+    readIndexNew = HvpVmbusChannelReadRxRing(ChannelData, readIndexNew, pktHeaderLength, Header, pktHeaderLength);
   } else {
-    rxReadIndexNew = HviVmbusChannelSeekRxRing(ChannelData, rxReadIndexNew, pktHeaderLength);
+    readIndexNew = HviVmbusChannelSeekRxRing(ChannelData, readIndexNew, pktHeaderLength);
   }
-  rxReadIndexNew = HvpVmbusChannelReadRxRing(ChannelData, rxReadIndexNew, *Length, Data, *Length);
-  rxReadIndexNew = HviVmbusChannelSeekRxRing(ChannelData, rxReadIndexNew, sizeof (ULONGLONG));
+  readIndexNew = HvpVmbusChannelReadRxRing(ChannelData, readIndexNew, *Length, Data, *Length);
+  readIndexNew = HviVmbusChannelSeekRxRing(ChannelData, readIndexNew, sizeof (ULONGLONG));
 
   //
   // Update the read index.
   //
-  ChannelData->RxRing->ReadIndex = rxReadIndexNew;
+  InterlockedExchange((PLONG) &ChannelData->RxRing->ReadIndex, (LONG) readIndexNew);
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "New RX read index: 0x%X, RX write index: 0x%X",
     ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex);
 
@@ -456,11 +456,11 @@ HvVmbusChannelWritePacket(
   pktTotalLength        = pktHeaderLength + Length;
   pktTotalLengthAligned = VMBUS_PACKET_ALIGN(pktTotalLength);
 
-  pktHeader.Type          = PacketType;
-  pktHeader.Flags         = ResponseRequired ? VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED : 0;
-  pktHeader.TransactionId = TransactionId;
-  pktHeader.HeaderLength  = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
-  pktHeader.TotalLength   = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
+  pktHeader.Type                   = PacketType;
+  pktHeader.Flags                  = ResponseRequired ? VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED : 0;
+  pktHeader.TransactionId.QuadPart = TransactionId;
+  pktHeader.HeaderLength           = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
+  pktHeader.TotalLength            = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
 
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "Packet type %u, flags 0x%X, hdr len 0x%X, total len 0x%X",
     pktHeader.Type, pktHeader.Flags, pktHeaderLength, pktTotalLength);
@@ -495,7 +495,8 @@ HvVmbusChannelWritePacket(
   writeIndexNew = HvpVmbusChannelZeroTxRing(ChannelData, writeIndexNew, pktTotalLengthAligned - pktTotalLength);
   writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &writeIndexNewShifted, sizeof (writeIndexNewShifted));
 
-  ChannelData->TxRing->WriteIndex = writeIndexNew;
+  MemoryBarrier();
+  InterlockedExchange((PLONG) &ChannelData->TxRing->WriteIndex, (LONG) writeIndexNew);
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X",
     ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex);
 
@@ -505,6 +506,8 @@ HvVmbusChannelWritePacket(
   // It does not need notification if the buffer already has some amount of data, and we are just adding more.
   //
   KeReleaseSpinLock(&ChannelData->TxRingLock, irql);
+
+  MemoryBarrier();
   if ((ChannelData->TxRing->InterruptMask == 0) && (writeIndex == ChannelData->TxRing->ReadIndex)) {
     ChannelData->TxRing->GuestToHostInterruptCount++;
     HvpVmbusChannelSignal(ChannelData);
@@ -553,12 +556,12 @@ HvVmbusChannelWriteGpaPacket(
   pktTotalLength        = pktHeaderLength + Length;
   pktTotalLengthAligned = VMBUS_PACKET_ALIGN(pktTotalLength);
 
-  pkt.Header.Type           = VmbusPacketTypeDataUsingGpaDirect;
-  pkt.Header.Flags          = ResponseRequired ? VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED : 0;
-  pkt.Header.HeaderLength   = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
-  pkt.Header.TotalLength    = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
-  pkt.Header.TransactionId  = TransactionId;
-  pkt.GpaCount = gpaCount;
+  pkt.Header.Type                   = VmbusPacketTypeDataUsingGpaDirect;
+  pkt.Header.Flags                  = ResponseRequired ? VMBUS_PACKET_FLAGS_RESPONSE_REQUIRED : 0;
+  pkt.Header.HeaderLength           = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
+  pkt.Header.TotalLength            = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
+  pkt.Header.TransactionId.QuadPart = TransactionId;
+  pkt.GpaCount                      = gpaCount;
 
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "GPA packet hdr len 0x%X, total len 0x%X, %u GPAs",
     pktHeaderLength, pktTotalLength, gpaCount);
@@ -598,7 +601,7 @@ HvVmbusChannelWriteGpaPacket(
       vmbusGpa.Length = (mdlLength < PAGE_SIZE) ? mdlLength : PAGE_SIZE;
       vmbusGpa.Pfn = *pfnPtr;
 
-      HvChanDbgPrint(ChannelData, 0, "PFN 0x%X, offset: 0x%X, length: 0x%X",
+      HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "PFN 0x%X, offset: 0x%X, length: 0x%X",
         (ULONG) vmbusGpa.Pfn, vmbusGpa.Offset, vmbusGpa.Length);
       writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &vmbusGpa, sizeof (vmbusGpa));
 
@@ -614,7 +617,7 @@ HvVmbusChannelWriteGpaPacket(
   writeIndexNew = HvpVmbusChannelZeroTxRing(ChannelData, writeIndexNew, pktTotalLengthAligned - pktTotalLength);
   writeIndexNew = HvpVmbusChannelWriteTxRing(ChannelData, writeIndexNew, &writeIndexNewShifted, sizeof (writeIndexNewShifted));
 
-  ChannelData->TxRing->WriteIndex = writeIndexNew;
+  InterlockedExchange((PLONG) &ChannelData->TxRing->WriteIndex, (LONG) writeIndexNew);
   HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X, imask: 0x%X",
     ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex, ChannelData->TxRing->InterruptMask);
 

@@ -86,6 +86,7 @@ HvpSynicInit(
     MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
     VmbusData->SynIcMessagePage = NULL;
     VmbusData->SynIcEventFlagsPage = NULL;
+    HvDbgPrint("HalGetInterruptVector failed");
     return STATUS_INVALID_PARAMETER;
   }
 
