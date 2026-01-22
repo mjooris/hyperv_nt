@@ -41,6 +41,35 @@ HvVmbusChannelSetStatsDebug(
 }
 
 HYPERV_API
+ULONG
+HvVmbusChannelGetId(
+  IN HV_HANDLE ChannelHandle
+  )
+{
+  return ((PHVCHANNEL_DATA)(ChannelHandle))->ChannelId;
+}
+
+HYPERV_API
+VOID
+HvVmbusChannelGetType(
+  IN  HV_HANDLE ChannelHandle,
+  OUT PHV_GUID  ChannelType
+  )
+{
+  RtlCopyMemory(ChannelType, &((PHVCHANNEL_DATA)(ChannelHandle))->ChannelType, sizeof (ChannelType));
+}
+
+HYPERV_API
+VOID
+HvVmbusChannelGetInstanceId(
+  IN  HV_HANDLE ChannelHandle,
+  OUT PHV_GUID  ChannelInstanceId
+  )
+{
+  RtlCopyMemory(ChannelInstanceId, &((PHVCHANNEL_DATA)(ChannelHandle))->InstanceId, sizeof (ChannelInstanceId));
+}
+
+HYPERV_API
 NTSTATUS
 HvVmbusChannelOpen(
   IN HV_HANDLE            ChannelHandle,

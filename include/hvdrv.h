@@ -187,19 +187,19 @@ HvVmbusGetDeviceObject(
   OUT PDEVICE_OBJECT *VmbusDeviceObject
   );
 
-/// @brief Gets the VMBus channel data for the channel that matches the requested type.
+/// @brief Gets the VMBus channel for the channel that matches the requested type.
 /// @param VmbusDeviceObject A pointer to the VMBus device object.
-/// @param ChannelType The channel type GUID to search for.
+/// @param ChannelType A pointer to the channel type to search for.
 /// @param ChannelId A pointer to the current channel ID.
-/// @param ChannelData A pointer to place the channel data pointer.
+/// @param ChannelHandle A pointer to place the channel handle
 /// @return A status code indicating the function result.
 HYPERV_API
 NTSTATUS
-HvVmbusGetNextChannelData(
+HvVmbusGetNextChannel(
   IN     PDEVICE_OBJECT VmbusDeviceObject,
-  IN     GUID           ChannelType,
+  IN     PHV_GUID       ChannelType,
   IN OUT PULONG         ChannelId,
-     OUT HV_HANDLE      ChannelHandle
+     OUT PHV_HANDLE     ChannelHandle
   );
 
 HYPERV_API
@@ -214,6 +214,26 @@ VOID
 HvVmbusChannelSetStatsDebug(
   IN HV_HANDLE  ChannelHandle,
   IN BOOLEAN    Enable
+  );
+
+HYPERV_API
+ULONG
+HvVmbusChannelGetId(
+  IN HV_HANDLE ChannelHandle
+  );
+
+HYPERV_API
+VOID
+HvVmbusChannelGetType(
+  IN  HV_HANDLE ChannelHandle,
+  OUT PHV_GUID  ChannelType
+  );
+
+HYPERV_API
+VOID
+HvVmbusChannelGetInstanceId(
+  IN  HV_HANDLE ChannelHandle,
+  OUT PHV_GUID  ChannelInstanceId
   );
 
 HYPERV_API

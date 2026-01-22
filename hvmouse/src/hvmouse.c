@@ -7,6 +7,8 @@
 
 #include "hvmouse.h"
 
+static HV_GUID mVmbusMouseId = VMBUS_ID_MOUSE;
+
 VOID
 HvpMouseChannelCallback(
   IN HV_HANDLE      ChannelHandle,
@@ -572,8 +574,6 @@ DriverEntry(
   PHV_MOUSE_DATA  mouseData;
   NTSTATUS        ntStatus;
 
-  GUID vmbusMouseId = VMBUS_ID_MOUSE;
-
   //
   // Ensure the driver is running on Hyper-V.
   //
@@ -613,9 +613,9 @@ DriverEntry(
   // Locate Hyper-V mouse channel.
   //
   channelId = 0;
-  ntStatus = HvVmbusGetNextChannelData(
+  ntStatus = HvVmbusGetNextChannel(
     vmbusDeviceObject,
-    vmbusMouseId,
+    &mVmbusMouseId,
     &channelId,
     &mouseData->ChannelHandle
   );

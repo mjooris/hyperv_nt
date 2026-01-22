@@ -66,9 +66,9 @@ typedef struct _HVCHANNEL_DATA {
   // Channel ID.
   ULONG           ChannelId;
   // Channel type GUID.
-  GUID            ChannelType;
+  HV_GUID         ChannelType;
   // Channel instance GUID.
-  GUID            InstanceId;
+  HV_GUID         InstanceId;
   // Channel flags.
   USHORT          Flags;
   // Signal ID.

@@ -10,6 +10,8 @@
 
 #pragma pack(push, 1)
 
+typedef GUID  HV_GUID, *PHV_GUID;
+
 //
 // Hypercall MSRs.
 // See https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/hypercall-interface.

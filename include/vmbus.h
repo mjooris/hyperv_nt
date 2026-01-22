@@ -113,10 +113,13 @@ typedef struct {
 //   attached, or in response to VmbusMessageTypeRequestChannels.
 //
 typedef struct {
+  // VMBus message header.
   VMBUS_MESSAGE_HEADER Header;
 
-  GUID      ChannelType;
-  GUID      InstanceId;
+  // Fixed VMBus device type GUID.
+  HV_GUID   ChannelType;
+  // Unique VMBus instance GUID.
+  HV_GUID   InstanceId;
   ULONGLONG Reserved1[2]; // TODO not reserved anymore?
   USHORT    Flags;
   USHORT    MmioSizeMb;

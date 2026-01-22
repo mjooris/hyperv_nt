@@ -7,6 +7,8 @@
 
 #include "heartbeat.h"
 
+static HV_GUID mVmbusHeartbeatId = VMBUS_ID_ICHEARTBEAT;
+
 static VMBUS_VERSION mHvIcHeartbeatVersions[] = {
   HV_HEARTBEAT_VERSION_V3,
   HV_HEARTBEAT_VERSION_V1
@@ -97,13 +99,11 @@ HvpHeartbeatInitialize(
   PHV_HEARTBEAT_DATA  heartbeatData;
   NTSTATUS            ntStatus;
 
-  GUID vmbusHeartbeatId = VMBUS_ID_ICHEARTBEAT;
-
   // Locate heartbeat device object.
   channelId = 0;
-  ntStatus = HvVmbusGetNextChannelData(
+  ntStatus = HvVmbusGetNextChannel(
     VmbusDeviceObject,
-    vmbusHeartbeatId,
+    &mVmbusHeartbeatId,
     &channelId,
     &channelHandle
   );
