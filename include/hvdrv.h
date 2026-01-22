@@ -68,18 +68,19 @@
 #define HYPERV_API __declspec(dllimport)
 #endif
 
-#define HV_VMBUS_ROOT_PATH        L"\\Device\\hvvmbus"
-#define FILE_DEVICE_HVVMBUS       0x00009F64
+
 
 //
-// VMBus channel data.
+// VMBus device.
 //
-typedef struct _HVCHANNEL_DATA HVCHANNEL_DATA, *PHVCHANNEL_DATA;
+#define HV_VMBUS_ROOT_PATH        L"\\Device\\hvvmbus"
+#define FILE_DEVICE_HVVMBUS       0x00009F64
+typedef PVOID HV_HANDLE, *PHV_HANDLE;
 
 //
 // VMBus channel event callback.
 //
-typedef void (*PHVCHANNEL_CALLBACK)(PHVCHANNEL_DATA ChannelData, PVOID Context);
+typedef void (*PHVCHANNEL_CALLBACK)(HV_HANDLE ChannelHandle, PVOID Context);
 
 //
 // VMBus channel debug levels.
@@ -195,27 +196,34 @@ HvVmbusGetDeviceObject(
 HYPERV_API
 NTSTATUS
 HvVmbusGetNextChannelData(
-  IN     PDEVICE_OBJECT   VmbusDeviceObject,
-  IN     GUID             ChannelType,
-  IN OUT PULONG           ChannelId,
-     OUT PHVCHANNEL_DATA  *ChannelData
+  IN     PDEVICE_OBJECT VmbusDeviceObject,
+  IN     GUID           ChannelType,
+  IN OUT PULONG         ChannelId,
+     OUT HV_HANDLE      ChannelHandle
   );
 
 HYPERV_API
 VOID
 HvVmbusChannelSetDebug(
-  IN OUT PHVCHANNEL_DATA  ChannelData,
-  IN     ULONG            DebugLevel
+  IN HV_HANDLE  ChannelHandle,
+  IN ULONG      DebugLevel
+  );
+
+HYPERV_API
+VOID
+HvVmbusChannelSetStatsDebug(
+  IN HV_HANDLE  ChannelHandle,
+  IN BOOLEAN    Enable
   );
 
 HYPERV_API
 NTSTATUS
 HvVmbusChannelOpen(
-  IN OUT PHVCHANNEL_DATA      ChannelData,
-  IN     ULONG                TxRingLength,
-  IN     ULONG                RxRingLength,
-  IN     PHVCHANNEL_CALLBACK  Callback OPTIONAL,
-  IN     PVOID                CallbackContext OPTIONAL
+  IN HV_HANDLE            ChannelHandle,
+  IN ULONG                TxRingLength,
+  IN ULONG                RxRingLength,
+  IN PHVCHANNEL_CALLBACK  Callback OPTIONAL,
+  IN PVOID                CallbackContext OPTIONAL
   );
 
 /// @brief Creates and configures a GPADL buffer for a VMBus channel.
@@ -227,10 +235,10 @@ HvVmbusChannelOpen(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelCreateGpadl(
-  IN OUT PHVCHANNEL_DATA  ChannelData,
-  IN     ULONG            Length,
-     OUT PVOID            *Buffer,
-     OUT PULONG           GpadlId
+  IN     HV_HANDLE  ChannelHandle,
+  IN     ULONG      Length,
+     OUT PVOID      *Buffer,
+     OUT PULONG     GpadlId
   );
 
 /// @brief 
@@ -241,9 +249,9 @@ HvVmbusChannelCreateGpadl(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelPeekPacket(
-  IN     PHVCHANNEL_DATA  ChannelData,
-  IN OUT PVOID            Buffer,
-  IN     ULONG            Length
+  IN     HV_HANDLE  ChannelHandle,
+  IN OUT PVOID      Buffer,
+  IN     ULONG      Length
   );
 
 /// @brief Reads the next available packet from a VMBus channel's receive buffer.
@@ -258,7 +266,7 @@ HvVmbusChannelPeekPacket(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelReadPacket(
-  IN     PHVCHANNEL_DATA      ChannelData,
+  IN     HV_HANDLE            ChannelHandle,
   IN OUT PVMBUS_PACKET_HEADER Header OPTIONAL,
   IN OUT PULONG               HeaderLength OPTIONAL,
   IN OUT PVOID                Data,
@@ -268,23 +276,23 @@ HvVmbusChannelReadPacket(
 HYPERV_API
 NTSTATUS
 HvVmbusChannelWritePacket(
-  IN PHVCHANNEL_DATA    ChannelData,
+  IN HV_HANDLE          ChannelHandle,
   IN VMBUS_PACKET_TYPE  PacketType,
-  IN BOOLEAN            ResponseRequired,
-  IN ULONGLONG          TransactionId,
   IN PVOID              Buffer,
-  IN ULONG              Length
+  IN ULONG              Length,
+  IN BOOLEAN            ResponseRequired,
+  IN ULONGLONG          TransactionId
   );
 
 HYPERV_API
 NTSTATUS
 HvVmbusChannelWriteGpaPacket(
-  IN PHVCHANNEL_DATA    ChannelData,
-  IN PMDL               Mdl,
-  IN PVOID              Buffer,
-  IN ULONG              Length,
-  IN BOOLEAN            ResponseRequired,
-  IN ULONGLONG          TransactionId
+  IN HV_HANDLE  ChannelHandle,
+  IN PMDL       Mdl,
+  IN PVOID      Buffer,
+  IN ULONG      Length,
+  IN BOOLEAN    ResponseRequired,
+  IN ULONGLONG  TransactionId
   );
 
 #endif

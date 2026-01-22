@@ -116,6 +116,7 @@ HvpSynicInit(
     MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
     VmbusData->SynIcMessagePage = NULL;
     VmbusData->SynIcEventFlagsPage = NULL;
+    HvDbgPrint("IoConnectInterrupt failed (0x%X)");
     return ntStatus;
   }
 

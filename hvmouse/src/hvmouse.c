@@ -9,8 +9,8 @@
 
 VOID
 HvpMouseChannelCallback(
-  IN PHVCHANNEL_DATA  ChannelData,
-  IN PHV_MOUSE_DATA   MouseData
+  IN HV_HANDLE      ChannelHandle,
+  IN PHV_MOUSE_DATA MouseData
   )
 {
   PHV_HID_PIPE_IN_MESSAGE   pipeMessage;
@@ -38,7 +38,7 @@ HvpMouseChannelCallback(
     pktHeaderLength = sizeof (pktHeader);
     pipeMessageLength = MouseData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
-      ChannelData,
+      ChannelHandle,
       &pktHeader,
       &pktHeaderLength,
       pipeMessage,
@@ -172,7 +172,7 @@ HvpMouseConnect(
   // Open the channel.
   //
   ntStatus = HvVmbusChannelOpen(
-    MouseData->ChannelData,
+    MouseData->ChannelHandle,
     HV_MOUSE_RING_SIZE,
     HV_MOUSE_RING_SIZE,
     (PHVCHANNEL_CALLBACK) HvpMouseChannelCallback,
@@ -197,12 +197,12 @@ HvpMouseConnect(
   HvResetEvent(&MouseData->ProtocolResponseEvent);
   HvResetEvent(&MouseData->InitialDeviceInfoEvent);
   ntStatus = HvVmbusChannelWritePacket(
-    MouseData->ChannelData,
+    MouseData->ChannelHandle,
     VmbusPacketTypeDataInband,
-    TRUE,
-    HV_MOUSE_PROTO_REQUEST_TRANS_ID,
     &pipeMessage,
-    sizeof (pipeMessage.PipeHeader) + pipeMessage.PipeHeader.Length
+    sizeof (pipeMessage.PipeHeader) + pipeMessage.PipeHeader.Length,
+    TRUE,
+    HV_MOUSE_PROTO_REQUEST_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
@@ -242,12 +242,12 @@ HvpMouseConnect(
   pipeMessage.Header.Length     = pipeMessage.PipeHeader.Length - sizeof (pipeMessage.Header);
   
   ntStatus = HvVmbusChannelWritePacket(
-    MouseData->ChannelData,
+    MouseData->ChannelHandle,
     VmbusPacketTypeDataInband,
-    TRUE,
-    HV_MOUSE_PROTO_REQUEST_TRANS_ID,
     &pipeMessage,
-    sizeof (pipeMessage.PipeHeader) + pipeMessage.PipeHeader.Length
+    sizeof (pipeMessage.PipeHeader) + pipeMessage.PipeHeader.Length,
+    TRUE,
+    HV_MOUSE_PROTO_REQUEST_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
@@ -617,7 +617,7 @@ DriverEntry(
     vmbusDeviceObject,
     vmbusMouseId,
     &channelId,
-    &mouseData->ChannelData
+    &mouseData->ChannelHandle
   );
   if (!NT_SUCCESS(ntStatus)) {
     HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_ALL, "Failed to get mouse VMBus channel (0x%X)",

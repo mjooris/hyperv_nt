@@ -43,10 +43,11 @@ HvVmbusGetNextChannelData(
   IN     PDEVICE_OBJECT   VmbusDeviceObject,
   IN     GUID             ChannelType,
   IN OUT PULONG           ChannelId,
-     OUT PHVCHANNEL_DATA  *ChannelData
+     OUT PHV_HANDLE       ChannelHandle
   )
 {
   PHVVMBUS_DATA   vmbusData;
+  PHVCHANNEL_DATA channelData;
   KIRQL           irql;
 
   vmbusData = HvpVmbusGetVmbusData(VmbusDeviceObject);
@@ -61,22 +62,23 @@ HvVmbusGetNextChannelData(
   );
 
   // Search for the next matching channel.
-  *ChannelData = NULL;
+  channelData = NULL;
   KeAcquireSpinLock(&vmbusData->ChannelMapLock, &irql);
   for (ULONG i = *ChannelId; i < ARRAYSIZE(vmbusData->ChannelMap); i++) {
     if ((vmbusData->ChannelMap[i] != NULL) &&
       (RtlCompareMemory(&vmbusData->ChannelMap[i]->ChannelType, &ChannelType, sizeof (ChannelType)) == sizeof (ChannelType))) {
-      *ChannelData = vmbusData->ChannelMap[i];
+      channelData = vmbusData->ChannelMap[i];
       break;
     }
   }
   KeReleaseSpinLock(&vmbusData->ChannelMapLock, irql);
 
-  if (*ChannelData == NULL) {
+  if (channelData == NULL) {
     return STATUS_NOT_FOUND;
   }
-  HvDbgPrint("Found channel %u data 0x%X", (*ChannelData)->ChannelId, *ChannelData);
+  HvDbgPrint("Found channel %u data 0x%X", channelData->ChannelId, channelData);
 
-  *ChannelId = (*ChannelData)->ChannelId;
+  *ChannelHandle = (HV_HANDLE) channelData;
+  *ChannelId     = channelData->ChannelId;
   return STATUS_SUCCESS;
 }

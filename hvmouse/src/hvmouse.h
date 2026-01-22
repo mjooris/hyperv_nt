@@ -28,8 +28,8 @@ typedef struct {
   PDEVICE_OBJECT  DeviceObject;
   // Pointer to parent VMBus device object.
   PDEVICE_OBJECT  VmbusDeviceObject;
-  // Pointer to VMBus channel data
-  PHVCHANNEL_DATA ChannelData;
+  // VMBus channel handle.
+  HV_HANDLE       ChannelHandle;
   // Debugging level.
   ULONG           DebugLevel;
 
@@ -72,12 +72,12 @@ typedef struct {
 #endif
 
 /// @brief Callback function invoked when new mouse packets get received.
-/// @param ChannelData A pointer to the VMBus channel data.
+/// @param ChannelHandle The handle to the VMBus channel.
 /// @param MouseData A pointer to the mouse driver state.
 VOID
 HvpMouseChannelCallback(
-  IN PHVCHANNEL_DATA  ChannelData,
-  IN PHV_MOUSE_DATA   MouseData
+  IN HV_HANDLE      ChannelHandle,
+  IN PHV_MOUSE_DATA MouseData
   );
 
 /// @brief Connects to the Hyper-V mouse service.

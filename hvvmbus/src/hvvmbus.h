@@ -48,6 +48,11 @@ typedef struct _HVCHANNEL_DATA {
   PHVVMBUS_DATA   VmbusData;
   // Debug message level.
   ULONG           DebugLevel;
+  BOOLEAN         DebugStatsEnable;
+  // Debug stats timer.
+  KTIMER          DebugStatsTimer;
+  // Debug stats DPC.
+  KDPC            DebugStatsDpc;
 
   // Spin lock.
   KSPIN_LOCK              SpinLock;
@@ -381,6 +386,14 @@ HvpVmbusRescindChannelOfferDpc(
 /// @param SystemArgument2 Not used.
 VOID
 HvpVmbusChannelEventDpc(
+  IN PKDPC            Dpc,
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN PVOID            SystemArgument1,
+  IN PVOID            SystemArgument2
+  );
+
+VOID
+HvpVmbusChannelStatsDpc(
   IN PKDPC            Dpc,
   IN PHVCHANNEL_DATA  ChannelData,
   IN PVOID            SystemArgument1,

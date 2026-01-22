@@ -18,8 +18,10 @@ typedef struct {
   PDEVICE_OBJECT  DeviceObject;
   // Pointer to parent VMBus device object.
   PDEVICE_OBJECT  VmbusDeviceObject;
-  // Pointer to VMBus channel data.
-  PHVCHANNEL_DATA ChannelData;
+  // VMBus channel handle.
+  HV_HANDLE       ChannelHandle;
+  // Debug enabled.
+  BOOLEAN         DebugPrint;
 
   // Packet buffer.
   PVOID           PacketBuffer;
@@ -30,12 +32,20 @@ typedef struct {
   VMBUS_VERSION   MessageVersion;
 } HV_HEARTBEAT_DATA, *PHV_HEARTBEAT_DATA;
 
+#if DBG
+#define HvHeartbeatDbgPrint(heartbeatData, fmt, ...) { \
+  if (heartbeatData->DebugPrint) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
+}
+#else
+#define HvHeartbeatDbgPrint(heartbeatData, fmt, ...)
+#endif
+
 /// @brief Callback function invoked when new heartbeat packets get received.
-/// @param ChannelData A pointer to the VMBus channel data.
-/// @param HidData A pointer to the heartbeat driver state.
+/// @param ChannelHandle The VMBus channel handle.
+/// @param HeartbeatData A pointer to the heartbeat driver state.
 VOID
 HvpHeartbeatChannelCallback(
-  IN PHVCHANNEL_DATA    ChannelData,
+  IN HV_HANDLE          ChannelHandle,
   IN PHV_HEARTBEAT_DATA HeartbeatData
   );
 

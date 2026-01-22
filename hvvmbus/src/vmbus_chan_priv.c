@@ -58,6 +58,9 @@ HvpVmbusChannelOfferDpc(
   KeInitializeSpinLock(&channelData->SpinLock);
   KeInitializeDpc(&channelData->EventDpc, (PKDEFERRED_ROUTINE) HvpVmbusChannelEventDpc, channelData);
 
+  KeInitializeTimer(&channelData->DebugStatsTimer);
+  KeInitializeDpc(&channelData->DebugStatsDpc, (PKDEFERRED_ROUTINE) HvpVmbusChannelStatsDpc, channelData);
+
   // Add channel to channel data.
   KeAcquireSpinLockAtDpcLevel(&VmbusData->ChannelMapLock);
   VmbusData->ChannelMap[channelData->ChannelId] = channelData;
@@ -119,6 +122,27 @@ HvpVmbusChannelEventDpc(
   Context  = ChannelData->CallbackContext;
   if (Callback != NULL) {
     Callback(ChannelData, Context);
+  }
+}
+
+VOID
+HvpVmbusChannelStatsDpc(
+  IN PKDPC            Dpc,
+  IN PHVCHANNEL_DATA  ChannelData,
+  IN PVOID            SystemArgument1,
+  IN PVOID            SystemArgument2
+  )
+{
+  LARGE_INTEGER   statsTime;
+
+  HvChanDbgPrint(ChannelData, 0, "TXR: 0x%X TXW: 0x%X TXI: 0x%X RXR: 0x%X RXW: 0x%X RXI: 0x%X",
+    ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex, ChannelData->TxRing->InterruptMask,
+    ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex, ChannelData->RxRing->InterruptMask
+  );
+
+  if (ChannelData->DebugStatsEnable) {
+    statsTime.QuadPart = -(100000000);
+    KeSetTimer(&ChannelData->DebugStatsTimer, statsTime, &ChannelData->DebugStatsDpc);
   }
 }
 
