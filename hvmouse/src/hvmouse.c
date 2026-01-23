@@ -439,7 +439,7 @@ HvpMouseQueryParameters(
   );
 
   ExFreePool(parametersPath.Buffer);
-  if (!NT_SUCCESS(ntStatus)) {
+  if (!NT_SUCCESS(ntStatus) && (ntStatus != STATUS_OBJECT_NAME_NOT_FOUND)) {
     return ntStatus;
   }
 
@@ -579,6 +579,8 @@ DriverEntry(
   //
   ntStatus = HvDetectHyperV();
   if (!NT_SUCCESS(ntStatus)) {
+    HvMouseDbgPrint((PHV_MOUSE_DATA) NULL, HV_MOUSE_DBG_ALL, "System is not Hyper-V (0x%X)",
+      ntStatus);
     return ntStatus;
   }
 
@@ -587,6 +589,8 @@ DriverEntry(
   //
   ntStatus = HvVmbusGetDeviceObject(&vmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
+    HvMouseDbgPrint((PHV_MOUSE_DATA) NULL, HV_MOUSE_DBG_ALL, "Failed to get VMBus (0x%X)",
+      ntStatus);
     return ntStatus;
   }
 
@@ -595,6 +599,8 @@ DriverEntry(
   //
   ntStatus = HvAllocateBuffer(sizeof (*mouseData), &mouseData, NULL);
   if (!NT_SUCCESS(ntStatus)) {
+    HvMouseDbgPrint((PHV_MOUSE_DATA) NULL, HV_MOUSE_DBG_ALL, "Failed to allocate mouse data (0x%X)",
+      ntStatus);
     return ntStatus;
   }
   mouseData->DriverObject       = DriverObject;
@@ -605,6 +611,8 @@ DriverEntry(
   //
   ntStatus = HvpMouseQueryParameters(mouseData, RegistryPath);
   if (!NT_SUCCESS(ntStatus)) {
+    HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_ALL, "Failed to get mouse parameters (0x%X)",
+      ntStatus);
     HvFreeBuffer(mouseData, NULL);
     return ntStatus;
   }

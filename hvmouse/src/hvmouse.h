@@ -65,7 +65,7 @@ typedef struct {
 
 #if DBG
 #define HvMouseDbgPrint(mouseData, level, fmt, ...) { \
-  if ((level == HV_MOUSE_DBG_ALL) || (mouseData->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
+  if ((level == HV_MOUSE_DBG_ALL) || ((mouseData)->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
 }
 #else
 #define HvMouseDbgPrint(mouseData, level, fmt, ...)
