@@ -64,6 +64,14 @@ typedef union {
 #define HV_MSR_HYPERCALL_GPFN_SHIFT   12
 
 //
+// APIC MSRs.
+// See https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/virtual-interrupts#local-apic-msr-accesses-x64-only.
+//
+#define HV_MSR_EOI                  0x40000070
+#define HV_MSR_ICR                  0x40000071
+#define HV_MSR_TPR                  0x40000072
+
+//
 // SynIC MSRs.
 // See https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/tlfs/inter-partition-communication.
 //

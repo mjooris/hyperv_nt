@@ -10,6 +10,20 @@
 #include "hvvmbus.h"
 
 VOID
+HpvVmbusChannelStartRxIsr(
+  IN PHVCHANNEL_DATA  ChannelData
+  )
+{
+  //
+  // Enable RX interrupts and invoke DPC if data available.
+  //
+  ChannelData->RxRing->InterruptMask = 0;
+  if (HviVmbusChannelGetRxAvailable(ChannelData) > 0) {
+    KeInsertQueueDpc(&ChannelData->EventDpc, NULL, NULL);
+  }
+}
+
+VOID
 HvpVmbusChannelOfferDpc(
   IN     PKDPC                        Dpc,
   IN OUT PHVVMBUS_DATA                VmbusData,

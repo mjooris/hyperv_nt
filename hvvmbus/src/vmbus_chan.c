@@ -111,8 +111,10 @@ HvVmbusChannelOpen(
     return STATUS_INVALID_PARAMETER;
   }
 
-  // Get total ring buffer length.
+  //
+  // Setup the ring buffers GPADL.
   // TX and RX headers take one page each.
+  //
   ringBufferLength = TxRingLength + RxRingLength + (PAGE_SIZE * 2);
 
   HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MGMT, "Flags: 0x%X", channelData->Flags);
@@ -137,7 +139,15 @@ HvVmbusChannelOpen(
   channelData->Callback           = Callback;
   channelData->CallbackContext    = CallbackContext;
 
-  // Create open channel message.
+  //
+  // Keep RX interrupts masked until after the channel opens.
+  // Some devices start immediately sending data.
+  //
+  channelData->RxRing->InterruptMask = 1;
+
+  //
+  // Create open channel message and send to Hyper-V.
+  //
   openChannelMsg.Header.MessageType     = VmbusMessageTypeOpenChannel;
   openChannelMsg.ChannelId              = channelData->ChannelId;
   openChannelMsg.OpenId                 = channelData->ChannelId;
@@ -154,7 +164,10 @@ HvVmbusChannelOpen(
     return ntStatus;
   }
 
+  //
   // Wait for channel open response.
+  // If the channel is open, unmask RX interrupts and start processing data.
+  //
   if (!HvWaitEvent(&channelData->OpenResponseEvent, VMBUS_TIMEOUT)) {
     HvDbgPrint("Timed out waiting for VMBus open channel response");
     return STATUS_TIMEOUT;
@@ -165,6 +178,11 @@ HvVmbusChannelOpen(
     return STATUS_IO_DEVICE_ERROR;
   }
   channelData->IsOpen = TRUE;
+
+  KeSynchronizeExecution(
+    vmbusData->InterruptObject,
+    (PKSYNCHRONIZE_ROUTINE) HpvVmbusChannelStartRxIsr,
+    channelData);
 
   return STATUS_SUCCESS;
 }

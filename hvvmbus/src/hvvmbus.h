@@ -357,6 +357,11 @@ HviVmbusChannelGetTxAvailable(
     : (readIndex - writeIndex));
 }
 
+VOID
+HpvVmbusChannelStartRxIsr(
+  IN PHVCHANNEL_DATA  ChannelData
+  );
+
 /// @brief DPC subfunction adding a new channel in response to channel offers.
 ///        This function runs at IRQL DISPATCH_LEVEL.
 /// @param Dpc A pointer to the DPC object used to invoke this routine.
