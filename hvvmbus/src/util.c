@@ -175,5 +175,5 @@ HvWaitEvent(
     (MsToWait > 0) ? &timeout : NULL
   );
 
-  return NT_SUCCESS(ntStatus);
+  return (ntStatus == STATUS_SUCCESS);
 }
