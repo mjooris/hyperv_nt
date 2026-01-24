@@ -1,0 +1,900 @@
+;-------------------------------------------------------------------------
+; oemsetup.inf
+;
+; Installation INF for the Hyper-V Network Adapter driver on Windows NT 3.5x and 4.0
+; Copyright (c) 2026 John Davis. All rights reserved.
+;
+;-------------------------------------------------------------------------
+[Identification]
+  OptionType = NetAdapter
+
+[Options]
+  hvnet
+
+[FileConstants]
+  UtilityInf                  = "UTILITY.INF"
+  subroutineinf               = "SUBROUTN.INF"
+  SoftwareType                = "driver"
+  Exit_Code                   = 0
+
+  NetEventDLL                 = "%SystemRoot%\System32\netevent.dll;%SystemRoot%\System32\drivers\hvnet.sys"
+  IoLogMsgDLL                 = "%SystemRoot%\System32\IoLogMsg.dll"
+
+  Manufacturer                = "Microsoft Hyper-V"
+  ProductMajorVersion         = "03"
+  ProductMinorVersion         = "11"
+  ProductVersion              = $(ProductMajorVersion)"."$(ProductMinorVersion)
+  ProductSoftwareName         = "hvnet"
+  ProductSoftwareImagePath    = "%SystemRoot%\System32\drivers\hvnet.sys"
+  NetRuleSoftwareType         = "hvnetSys ndisDriver hvnetDriver"
+  NetRuleSoftwareUse          = $(SoftwareType)
+  NetRuleSoftwareBindForm     = """hvnetSys"" yes no container"
+  NetRuleSoftwareClass        = {"hvnetDriver basic"}
+  NetRuleSoftwareBindable     = {"hvnetDriver hvnetAdapter non exclusive 100"}
+  ProductHardwareName         = "hvnet"
+  NetRuleHardwareBindForm     = " yes yes container"
+
+  ProductKeyName              = $(!NTN_SoftwareBase)"\"$(Manufacturer)"\"$(ProductSoftwareName)"\CurrentVersion"
+  ParamKeyName                = $(!NTN_ServiceBase)"\"$(ProductHardwareName)"\Parameters"
+
+  FunctionTitle               = "Hyper-V Network Adapter Setup"
+  ProductSoftwareDescription  = "Hyper-V Network Adapter Driver"
+  ProductSoftwareTitle        = "Hyper-V Network Adapter Driver"
+  ProductHardwareTitle        = "Hyper-V Network Adapter"
+  ProductHardwareDescription  = "Hyper-V Network Adapter"
+
+  NetRuleHardwareType         = "hvnet hvnetAdapter"
+  NetRuleHardwareClass        = {"hvnetAdapter basic"}
+
+[GeneralConstants]
+  from                  = ""
+  to                    = ""
+  ExitCodeOk            = 0
+  ExitCodeCancel        = 1
+  ExitCodeFatal         = 2
+  KeyNull               = ""
+  MAXIMUM_ALLOWED       = 33554432
+  RegistryErrorIndex    = NO_ERROR
+  KeyProduct            = ""
+  KeyParameters         = ""
+  TRUE                  = 1
+  FALSE                 = 0
+  NoTitle               = 0
+  ExitState             = "Active"
+  OldVersionExisted     = $(FALSE)
+  DriverPath            = $(!STF_NTPATH)\drivers
+  NT350VersionConstant  = "3.50"
+  NT310VersionConstant  = "3.10"
+
+[date]
+  Now = {} ? $(!LIBHANDLE) GetSystemDate
+
+;---------------------------------------------------------------------------
+; 1. Identify section
+;
+; DESCRIPTION:   To verify that this INF deals with the same type of options
+;                as we are choosing currently.
+;
+; INPUT:         None
+;
+; OUTPUT:        $($R0): STATUS: STATUS_SUCCESSFUL
+;                $($R1): Option Type (COMPUTER ...)
+;                $($R2): Diskette description
+;---------------------------------------------------------------------------
+[Identify]
+  read-syms Identification
+
+  set Status      = STATUS_SUCCESSFUL
+  set Identifier  = $(OptionType)
+  set Media       = #("Source Media Descriptions", 1, 1)
+
+  Return $(Status) $(Identifier) $(Media)
+
+;------------------------------------------------------------------------
+; 2. ReturnOptions section
+;
+; DESCRIPTION:   To return the option list supported by this INF and the
+;                localized text list representing the options.
+;
+;
+; INPUT:         $($0):  Language used. ( ENG | FRN | ... )
+;
+; OUTPUT:        $($R0): STATUS: STATUS_SUCCESSFUL |
+;                                STATUS_NOLANGUAGE
+;                                STATUS_FAILED
+;                                STATUS_NOTSUPPORTED
+;
+;                $($R1): Option List
+;                $($R2): Option Text List
+;------------------------------------------------------------------------
+[ReturnOptions]
+  set Status          = STATUS_FAILED
+  set OptionList      = {}
+  set OptionTextList  = {}
+
+  ;
+  ; Check if the language requested is supported.
+  ;
+  set LanguageList = ^(LanguagesSupported, 1)
+  Ifcontains(i) $($0) in $(LanguageList)
+    ;
+    ; Check if the platforms requested is supported
+    ;
+    ifstr(i) $($1) == ""
+      goto returnoptions
+    endif
+
+   ; set PlatformList = ^(PlatformsSupported, 1)
+ ;   Ifcontains(i) $($1) in $(PlatformList)
+  ;    goto returnoptions
+ ;   else
+ ;     set Status = STATUS_NOTSUPPORTED
+ ;     goto finish_ReturnOptions
+ ;   Endif
+  Else
+    set Status = STATUS_NOLANGUAGE
+    goto finish_ReturnOptions
+  Endif
+
+  ;
+  ; Build the list of options to return.
+  ;
+returnoptions = +
+  set OptionList      = ^(Options, 1)
+  set OptionTextList  = ^(OptionsText$($0), 1)
+  set Status          = STATUS_SUCCESSFUL
+
+  ;
+  ; Return status code and options.
+  ;
+finish_ReturnOptions = +
+  Return $(Status) $(OptionList) $(OptionTextList)
+
+;------------------------------------------------------------------------
+;
+; InstallOption section
+;
+;      This section is shelled to by main installation processing
+;      or by NCPASHEL.INF during reconfig, removal, update, etc.
+;
+;
+; FUNCTION:  To copy files representing Options
+;            To configure the installed option
+;            To update the registry for the installed option
+;
+; INPUT:     $($0):  Language to use
+;            $($1):  OptionID to install
+;            $($2):  SourceDirectory
+;            $($3):  AddCopy  (YES | NO)
+;            $($4):  DoCopy   (YES | NO)
+;            $($5):  DoConfig (YES | NO)
+;
+; OUTPUT:    $($R0): STATUS: STATUS_SUCCESSFUL |
+;                            STATUS_NOLANGUAGE |
+;                            STATUS_USERCANCEL |
+;                            STATUS_FAILED
+;
+;------------------------------------------------------------------------
+[InstallOption]
+  ;
+  ; Set to 1 to enable debugging.
+  ;
+  set !G:DebugOutputControl = 1
+
+  ;
+  ; Get input parameters.
+  ;
+  set Option    = $($1)
+  set SrcDir    = $($2)
+  set AddCopy   = $($3)
+  set DoCopy    = $($4)
+  set DoConfig  = $($5)
+
+  ;
+  ; Check if the specified language is supported.
+  ;
+  set LanguageList = ^(LanguagesSupported, 1)
+  Ifcontains(i) $($0) NOT-IN $(LanguageList)
+    Return STATUS_NOLANGUAGE
+  Endif
+
+  ;
+  ; Set up local variables and constant values.
+  ;
+  set-subst LF = "\n"
+
+  read-syms GeneralConstants
+  read-syms FileConstants
+  read-syms DialogConstants$(!STF_LANGUAGE)
+  Ifstr(i) $(!NTN_Origination) == "NCPA"
+    set Continue = "OK"
+  Endif
+  read-syms FileConstants$(!STF_LANGUAGE)
+
+  detect date
+
+  set-title  $(Function$(Option)Title)
+  set to   = Begin
+  set from = Begin
+
+  set Status   = STATUS_FAILED
+  set CommonStatus = STATUS_SUCCESSFUL  
+  EndWait
+
+Begin = +
+  ;
+  ; Ensure we are running on NT 3.5 or newer.
+  ;
+  set CurrentVersionValue = ""
+  OpenRegKey $(!REG_H_LOCAL) "" "SOFTWARE\Microsoft\Windows Nt\CurrentVersion" $(!REG_KEY_READ) KeyNt
+  Ifstr(i) $(KeyNt) != ""
+    GetRegValue $(KeyNt) "CurrentVersion" CurrentVersionValue
+    Debug-Output "$(InfFile) $(Option): WinNT CurrentVersion ="$(CurrentVersionValue)
+    CloseRegKey $(KeyNt)
+  Endif
+
+  Ifstr(i) (*($(CurrentVersionValue),4)) == $(NT310VersionConstant)
+    Debug-Output "$(InfFile) $(Option): Configureadapter"
+    set Error = "Windows NT v3.10 is not support by this product"
+    goto fatal
+  Endif
+
+  ;
+  ; NTN_InstallMode
+  ;   install   - this is a primary or original installation, it
+  ;               may be an upgrade
+  ;   deinstall - this product and its binaries are to be removed
+  ;               from the disk
+  ;   configure - this product is to be (re-) configured
+  ;   bind      - this product's relationships to other products
+  ;               have changed and should be reviewed.
+  ;
+  Ifstr(i) $(!NTN_InstallMode) == deinstall
+    set StartLabel = removeadapter
+  Else-Ifstr(i) $(!NTN_InstallMode) == Update
+    set StartLabel = UpgradeSoftware
+  Else-Ifstr(i) $(!NTN_InstallMode) == bind
+    set StartLabel = bindingadapter
+  Else-Ifstr(i) $(!NTN_InstallMode) == configure
+    Ifstr(i) $(ProductKeyName) == $(!NTN_RegBase)
+      Shell $(UtilityInf),RegistryErrorString,CANNOT_CONFIGURE_SOFTWARE
+      Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+        goto ShellCodeError
+      Endif
+      set Error = $($R0)
+      set from = end
+      set to = end
+      goto nonfatalinfo
+    Else
+      set StartLabel = configureadapter
+    Endif
+  Else
+    set StartLabel = installadapter
+    set OEM_ABANDON_OPTIONS = {}
+    set OEM_ABANDON_SOFTWARE = FALSE
+    set OEM_ABANDON_ON = TRUE
+  Endif
+
+  Debug-Output "$(InfFile) $(Option): =================================================="
+  Debug-Output "$(InfFile) $(Option): STF_CWDIR is: "$(!STF_CWDIR)
+  Debug-Output "$(InfFile) $(Option): STF_SRCDIR is: "$(!STF_SRCDIR)
+  Debug-Output "$(InfFile) $(Option): STF_LANGUAGE is: "$(!STF_LANGUAGE)
+  Debug-Output "$(InfFile) $(Option): Option is: "$(Option)
+  Debug-Output "$(InfFile) $(Option): SrcDir is: "$(SrcDir)
+  Debug-Output "$(InfFile) $(Option): !STF_NCN_InstallMode is:"$(!NTN_InstallMode)
+  Debug-Output "$(InfFile) $(Option): !STF_NCDETECT  is: "$(!STF_NCDETECT)
+  Debug-Output "$(InfFile) $(Option): !STF_NCOPTION  is: "$(!STF_NCOPTION)
+  Debug-Output "$(InfFile) $(Option): !STF_NCDETCARD is: "$(!STF_NCDETCARD)
+  Debug-Output "$(InfFile) $(Option): !STF_NCDETINFO is: "$(!STF_NCDETINFO)
+  Debug-Output "$(InfFile) $(Option): =================================================="
+
+  set from  = $(fatal)
+  set to    = $(fatal)
+
+  goto $(StartLabel)
+
+;------------------------------------------------------------------------
+; InstallMode = install
+;------------------------------------------------------------------------
+installadapter = +
+  Debug-Output "$(InfFile) $(Option): Installadapter"
+
+  ;
+  ; Check if the same version of the driver already exists.
+  ;
+  OpenRegKey $(!REG_H_LOCAL) "" $(ProductKeyName) $(MAXIMUM_ALLOWED) KeyProduct
+  Ifstr $(KeyProduct) != $(KeyNull)
+    CloseRegKey $(KeyProduct)
+
+    ;
+    ; Same version already exists, prompt to continue.
+    ;
+    Ifstr(i) !(NTN_RegBase) == $(ProductKeyName)
+      Shell $(UtilityInf), VerExistedDlg, $(ProductSoftwareTitle),+
+        $(ProductVersion)
+      Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+        Debug-Output "ShellCode error: cannot get an error string."
+        goto ShellCodeError
+      Endif
+
+      goto end
+    Else
+      ;
+      ; Prompt to add a new network adapter.
+      ;
+      Shell $(UtilityInf), CardExistedDlg
+      Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+        Debug-Output "ShellCode error: cannot get an error string."
+        goto ShellCodeError
+      Endif
+
+      Ifstr(i) $($R1) != "OK"
+        set CommonStatus = STATUS_USERCANCEL
+        goto end
+      Endif
+
+      set OldVersionExisted = $(TRUE)
+    Endif
+  Endif
+
+  goto installproduct
+
+configureadapter = +
+  Debug-Output "$(InfFile) $(Option): Configureadapter"
+
+  Shell $(UtilityInf),RegistryErrorString,CANNOT_CONFIGURE_SOFTWARE
+  Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  Endif
+
+  set Error = $($R0)
+  set from = end
+  set to = end
+
+  goto nonfatalinfo
+
+installproduct =+
+  Debug-Output "$(InfFile) $(Option): installproduct"
+
+  ;
+  ; Add the software driver component if doesn't already exist, unless we are updating.
+  ;
+  StartWait
+  Ifint $(OldVersionExisted) == $(FALSE)
+    ifstr(i) $(!NTN_InstallMode) == "install"
+      Ifstr(i) $(DoCopy) == "YES"
+        Shell $(UtilityInf), DoAskSource, $(!STF_CWDDIR), $(SrcDir) YES
+
+        Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+          goto ShellCodeError
+        Else-Ifstr(i) $($R0) == STATUS_FAILED
+          Shell $(UtilityInf) RegistryErrorString "ASK_SOURCE_FAIL"
+          Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+            goto ShellCodeError
+          Endif
+
+          set Error = $($R0)
+          goto fatal
+        Else-Ifstr(i) $($R0) == STATUS_USERCANCEL
+          goto successful
+        Endif
+
+        set SrcDir = $($R1)
+      Endif
+
+      Install "Install-Option"
+      Ifstr(i) $(STF_INSTALL_OUTCOME) != STF_SUCCESS
+        Shell $(UtilityInf) RegistryErrorString "UNABLE_COPY_FILE"
+        Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+            goto ShellCodeError
+        Endif
+
+        set Error = $($R0)
+        goto fatal
+      Endif
+    Endif
+
+    Debug-Output "$(InfFile) $(Option): AddSoftwareComponent"
+    Debug-Output "$(InfFile) $(Option): --> $(Manufacturer)"
+    Debug-Output "$(InfFile) $(Option): --> $(ProductSoftwareName)"
+    Debug-Output "$(InfFile) $(Option): --> $(ProductSoftwareTitle)"
+    Debug-Output "$(InfFile) $(Option): --> $(STF_CONTEXTINFNAME)"
+    Debug-Output "$(InfFile) $(Option): --> $(ProductSoftwareImagePath)"
+    Debug-Output "$(InfFile) $(Option): --> $(NetEventDLL)"
+
+    Shell $(UtilityInf), AddSoftwareComponent, $(Manufacturer), +
+      $(ProductSoftwareName), +
+      $(ProductSoftwareName), +
+      $(ProductSoftwareTitle), $(STF_CONTEXTINFNAME), +
+      $(ProductSoftwareImagePath), "kernel", "NDIS", {}, "",+
+      $(NetEventDLL)
+
+    set OEM_ABANDON_SOFTWARE = TRUE
+    Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    Endif
+
+    ;
+    ; At this point:
+    ;   $R1 contains the product version key handle;
+    ;   $R2 contains the NetRules subkey handle;
+    ;   $R3 contains the new Services key handle; and
+    ;   $R4 contains the Parameters key
+    ;   $R5 contains the Linkage Key
+    ;
+    set RegistryErrorIndex  = $($R0)
+    set SoftProductKey      = $($R1)
+    Set SoftNetRulesKey     = $($R2)
+    CloseRegKey $($R3)
+    CloseRegKey $($R4)
+    CloseRegKey $($R5)
+
+    Ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+      EndWait
+      Debug-Output "Registry error: add software components"
+
+      CloseRegKey $(SoftProductKey)
+      CloseRegKey $(SoftNetRulesKey)
+
+      goto fatalregistry
+    Endif
+
+    ;
+    ; Create the driver service registry values.
+    ;
+    set NewValueList = {{SoftwareType,  $(NoTitle), $(!REG_VT_SZ),    $(SoftwareType)}, +
+                       {MajorVersion,   $(NoTitle), $(!REG_VT_DWORD), $(ProductMajorVersion)}, +
+                       {MinorVersion,   $(NoTitle), $(!REG_VT_DWORD), $(ProductMinorVersion)}, +
+                       {Title,          $(NoTitle), $(!REG_VT_SZ),    $(ProductSoftwareTitle)}, +
+                       {Description,    $(NoTitle), $(!REG_VT_SZ),    $(ProductSoftwareDescription)}, +
+                       {ServiceName,    $(NoTitle), $(!REG_VT_SZ),    $(ProductSoftwareName)}, +
+                       {InstallDate,    $(NoTitle), $(!REG_VT_DWORD), *($(Now),1)}}
+    Shell $(UtilityInf), AddValueList, $(SoftProductKey), $(NewValueList)
+    Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    Endif
+
+    set RegistryErrorIndex = $($R0)
+    Ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+      EndWait
+      Debug-Output "Registry error: add value list."
+  
+      CloseRegKey $(SoftProductKey)
+      CloseRegKey $(SoftNetRulesKey)
+
+      goto fatalregistry
+    Endif
+
+    ;
+    ; Create NetRules registry values.
+    ;
+    set NewValueList = {{type,      $(NoTitle), $(!REG_VT_SZ),        $(NetRuleSoftwareType)}, +
+                       {use,        $(NoTitle), $(!REG_VT_SZ),        $(NetRuleSoftwareUse)}, +
+                       {bindform,   $(NoTitle), $(!REG_VT_SZ),        $(NetRuleSoftwareBindForm)}, +
+                       {class,      $(NoTitle), $(!REG_VT_MULTI_SZ),  $(NetRuleSoftwareClass)}, +
+                       {bindable,   $(NoTitle), $(!REG_VT_MULTI_SZ),  $(NetRuleSoftwareBindable)}, +
+                       {InfOption,  $(NoTitle), $(!REG_VT_SZ),        $(Option)}}
+    Shell $(UtilityInf), AddValueList, $(SoftNetRulesKey), $(NewValueList)
+    Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    Endif
+
+    set RegistryErrorIndex = $($R0)
+    CloseRegKey $(SoftProductKey)
+    CloseRegKey $(SoftNetRulesKey)
+
+    Ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+      EndWait
+      Debug-Output "Registry error: add value list."
+
+      goto fatalregistry
+    Endif
+  Endif
+
+  ;
+  ; Create the HARDWARE\Netcard region and its corresponding service.
+  ;
+  Shell $(UtilityInf), AddHardwareComponent, $(ProductHardwareName), $(STF_CONTEXTINFNAME), $(ProductKeyName)
+  Ifint $($R4) != -1
+    set OEM_ABANDON_OPTIONS = >($(OEM_ABANDON_OPTIONS), $(!NTN_SoftwareBase)"\Microsoft\Windows NT\CurrentVersion\NetworkCards\"$($R4))
+  Endif
+
+  Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    Debug-Output "Cannot add hardware component"
+    goto ShellCodeError
+  Endif
+
+  set RegistryErrorIndex = $($R0)
+  Ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+    EndWait
+    Debug-Output "Registry error: add hardware component"
+
+    CloseRegKey $($R1)
+    CloseRegKey $($R2)
+    CloseRegKey $($R3)
+
+    goto fatalregistry
+  Endif
+
+  ;
+  ; At this point:
+  ;   $R1  Registry key variable for NetworkCards\(n)
+  ;   $R2  Registry key variable for NetworkCards\(n)\NetRules
+  ;   $R3  Registry key handle for <service>\Parameters key
+  ;   $R4  Adapter number assigned to adapter
+  ;   $R5  Service name generated by combining svc name with adapter number
+  ;
+  set HardNetCardKey    = $($R1)
+  set HardNetRulesKey   = $($R2)
+  set HardParameterKey  = $($R3)
+  set AdapterNumber     = $($R4)
+
+  ;
+  ; Create the Netcard registry values.
+  ;
+  set NewValueList = {{Manufacturer,  $(NoTitle), $(!REG_VT_SZ),  $(Manufacturer)}, +
+                     {Title,          $(NoTitle), $(!REG_VT_SZ),  "["$($R4)"] "$(ProductHardwareTitle)}, +
+                     {Description,    $(NoTitle), $(!REG_VT_SZ),  $(ProductHardwareDescription)}, +
+                     {ProductName,    $(NoTitle), $(!REG_VT_SZ),  $(ProductHardwareName)}, +
+                     {ServiceName,    $(NoTitle), $(!REG_VT_SZ),  $($R5)}, +
+                     {InstallDate,    $(NoTitle), $(!REG_VT_DWORD),*($(Now),1)}}
+  Shell $(UtilityInf), AddValueList, $(HardNetCardKey), $(NewValueList)
+  Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  Endif
+
+  CloseRegKey $(HardNetCardKey)
+
+  ;
+  ; Create the Netcard NetRules registry values.
+  ;
+  set TempProdName = """"$(ProductHardwareName)$(AdapterNumber)""""
+  set TempBindForm = $(TempProdName)$(NetRuleHardwareBindForm)
+
+  set NewValueList = {{type,      $(NoTitle), $(!REG_VT_SZ),        $(NetRuleHardwareType)}, +
+                     {bindform,   $(NoTitle), $(!REG_VT_SZ),        $(TempBindForm)}, +
+                     {class,      $(NoTitle), $(!REG_VT_MULTI_SZ),  $(NetRuleHardwareClass)}, +
+                     {InfOption,  $(NoTitle), $(!REG_VT_SZ),        $(Option)}}
+  Shell $(UtilityInf), AddValueList, $(HardNetRulesKey), $(NewValueList)
+  Ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  Endif
+
+  CloseRegKey $(HardNetRulesKey)
+
+  ; TODO: save params here when implemented.
+  goto successful
+;------------------------------------------------------------------------
+; End InstallMode = install
+;------------------------------------------------------------------------
+
+;------------------------------------------------------------------------
+; InstallMode = bind
+;------------------------------------------------------------------------
+bindingadapter =+
+  Debug-Output "$(InfFile) $(Option): bindingadapter"
+
+  set Error = "Binding: Sorry, not yet implemented."
+  goto fatal
+;------------------------------------------------------------------------
+; End InstallMode = bind
+;------------------------------------------------------------------------
+
+;------------------------------------------------------------------------
+; InstallMode = deinstall
+;
+; Jumped here directly after install mode detection.
+;------------------------------------------------------------------------
+removeadapter = +
+  Debug-Output "$(InfFile) $(Option): removeadapter"
+
+  Debug-Output "$(InfFile) $(Option): ----> $(ProductKeyName), $(!NTN_RegBase)"
+  ifstr(i) $(ProductKeyName) == $(!NTN_RegBase)
+    ;
+    ; Remove the software component entirely.
+    ;
+    Shell $(UtilityInf), RemoveSoftwareComponent, $(Manufacturer), +
+      $(ProductSoftwareName)
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    endif
+
+    set RegistryErrorIndex = $($R0)
+
+    ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+      goto fatalregistry
+    endif
+  else
+    ;
+    ; Remove only the hardware component.
+    ;
+    Shell $(UtilityInf), RemoveHardwareComponent, $(Manufacturer), +
+      $(ProductSoftwareName), $(!NTN_RegBase)
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    endif
+
+    set RegistryErrorIndex = $($R0)
+
+    ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+      goto fatalregistry
+    endif
+  endif
+
+  goto end
+;------------------------------------------------------------------------
+; End InstallMode = deinstall
+;------------------------------------------------------------------------
+
+;------------------------------------------------------------------------
+; InstallMode = Update
+;
+; Jumped here directly after install mode detection.
+;------------------------------------------------------------------------
+UpgradeSoftware = +
+  Debug-Output "$(InfFile) $(Option): UpdateSoftware"
+
+  OpenRegKey $(!REG_H_LOCAL) "" $(ProductKeyName) $(MAXIMUM_ALLOWED) KeyProduct
+  ifstr $(KeyProduct) != $(KeyNull)
+    Shell $(UtilityInf), GetInfFileNameFromRegistry, $(KeyProduct)
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      Debug-Output "ShellCode error"
+      goto ShellCodeError
+    endif
+
+    set !UG_Filename = $($R0)
+    install "Install-Update"
+    ifstr(i) $(STF_INSTALL_OUTCOME) != STF_SUCCESS
+        goto fatal
+    endif
+
+    SetRegValue $(KeyProduct) {MajorVersion,$(NoTitle),$(!REG_VT_SZ),$(ProductMajorVersion)}
+    SetRegValue $(KeyProduct) {MinorVersion,$(NoTitle),$(!REG_VT_SZ),$(ProductMinorVersion)}
+    CloseRegKey $(KeyProduct)
+  else
+    ;
+    ; Failed to open the registry key.
+    ;
+    goto fatalregistry
+  endif
+
+  goto end
+;------------------------------------------------------------------------
+; End InstallMode = Update
+;------------------------------------------------------------------------
+
+;------------------------------------------------------------------------
+; InstallOption successful
+;------------------------------------------------------------------------
+successful = +
+  Debug-Output "$(InfFile) $(Option): Successful"
+  goto end
+
+;------------------------------------------------------------------------
+; InstallOption abandon
+;------------------------------------------------------------------------
+abandon = +
+    Debug-Output "$(InfFile) $(Option): Abandon"
+    ForListDo $(OEM_ABANDON_OPTIONS)
+    Shell $(UtilityInf), RemoveHardwareComponent, $(Manufacturer), +
+        $(ProductSoftwareName), $($)
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+        goto ShellCodeError
+    endif
+    set RegistryErrorIndex = $($R0)
+    Ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+        goto fatalregistry
+    endif
+    EndForListDo
+    Ifstr(i) $(OEM_ABANDON_SOFTWARE) == TRUE
+    Shell $(UtilityInf), RemoveSoftwareComponent, $(Manufacturer), +
+        $(ProductSoftwareName), FALSE
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+        goto ShellCodeError
+    endif
+    set RegistryErrorIndex = $($R0)
+    Ifstr(i) $(RegistryErrorIndex) != NO_ERROR
+        goto fatalregistry
+    endif
+    endif
+    goto end
+
+;------------------------------------------------------------------------
+; InstallOption display warning.
+;------------------------------------------------------------------------
+warning = +
+  Debug-Output "$(InfFile) $(Option): warning"
+
+  Shell $(subroutineinf) SetupMessage, $(!STF_LANGUAGE), "WARNING", $(Error)
+  ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  endif
+
+  ifstr(i) $($R1) == "OK"
+    goto $(to)
+  else-ifstr(i) $($R1) == "CANCEL"
+    goto $(from)
+  else
+    goto "end"
+  endif
+
+;------------------------------------------------------------------------
+; InstallOption display non-fatal error.
+;------------------------------------------------------------------------
+nonfatalinfo = +
+  Debug-Output "$(InfFile) $(Option): nonfatalinfo"
+
+  set CommonStatus = STATUS_USERCANCEL
+  set Severity = STATUS
+  goto nonfatalmsg
+
+nonfatal = +
+  Debug-Output "$(InfFile) $(Option): nonfatal"
+
+  set Severity = NONFATAL
+  goto nonfatalmsg
+
+nonfatalmsg = +
+  Debug-Output "$(InfFile) $(Option): nonfatalmsg"
+
+  ifstr(i) $(Error) == ""
+    set Severity = NONFATAL
+    Shell $(UtilityInf) RegistryErrorString "SETUP_FAIL"
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    endif
+    set Error = $($R0)
+  endif
+
+  Shell $(subroutineinf) SetupMessage, $(!STF_LANGUAGE), $(Severity), $(Error)
+  ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  endif
+
+  ifstr(i) $($R1) == "OK"
+    goto $(from)
+  else
+    goto "end"
+  endif
+
+;------------------------------------------------------------------------
+; InstallOption fatal registry error
+;------------------------------------------------------------------------
+fatalregistry = +
+  Debug-Output "$(InfFile) $(Option): fatalregistry"
+
+  Shell $(UtilityInf) RegistryErrorString $(RegistryErrorIndex)
+  ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  endif
+
+  set Error = $($R0)
+  goto fatal
+
+;------------------------------------------------------------------------
+; InstallOption display fatal error
+;------------------------------------------------------------------------
+fatal = +
+  Debug-Output "$(InfFile) $(Option): fatal"
+
+  ifstr(i) $(Error) == ""
+    Shell $(UtilityInf) RegistryErrorString "SETUP_FAIL"
+    ifint $($ShellCode) != $(!SHELL_CODE_OK)
+      goto ShellCodeError
+    endif
+    set Error = $($R0)
+  endif
+
+  Shell $(subroutineinf) SetupMessage, $(!STF_LANGUAGE), "FATAL", $(Error)
+  ifint $($ShellCode) != $(!SHELL_CODE_OK)
+    goto ShellCodeError
+  endif
+
+  goto setfailed
+
+;------------------------------------------------------------------------
+; InstallOption shell error
+;------------------------------------------------------------------------
+ShellCodeError = +
+  Debug-Output "$(InfFile) $(Option): ShellCodeError"
+
+  set DlgType      = "MessageBox"
+  set STF_MB_TITLE = $(ShellCodeErrorTitle)
+  set STF_MB_TEXT  = $(ShellCodeErrorText)
+  set STF_MB_TYPE  = 1
+  set STF_MB_ICON  = 3
+  set STF_MB_DEF   = 1
+  ui start "Error Message"
+
+  goto setfailed
+
+setfailed = +
+  Debug-Output "$(InfFile) $(Option): setfailed"
+
+  set CommonStatus = STATUS_FAILED
+  ifstr(i) $(OEM_ABANDON_ON) == TRUE
+    set OEM_ABANDON_ON = FALSE
+    goto abandon
+  endif
+
+  goto end
+
+;------------------------------------------------------------------------
+; InstallOption end section and status return
+;------------------------------------------------------------------------
+end = +
+  goto term
+
+term = +
+  Return $(CommonStatus)
+
+;------------------------------------------------------------------------
+; Install sections
+;------------------------------------------------------------------------
+[Install-Option]
+  set STF_VITAL = ""
+
+  Ifstr(i) $(AddCopy) == "YES"
+    ;
+    ; Add files to copy list.
+    ;
+    AddSectionFilesToCopyList Files-$(Option) $(SrcDir) $(!STF_WINDOWSSYSPATH)\drivers
+  Endif
+
+  Ifstr(i) $(DoCopy) == "YES"
+    ;
+    ; Copy the files in the copy list.
+    ;
+    set !STF_NCPA_FLUSH_COPYLIST = TRUE
+    CopyFilesInCopyList
+  Endif
+
+  Exit
+
+[Install-Update]
+  set STF_VITAL        = ""
+  set STF_OVERWRITE    = "VERIFYSOURCEOLDER"
+  AddSectionFilesToCopyList Files-Inf $(SrcDir) $(!STF_WINDOWSSYSPATH)
+  AddSectionFilesToCopyList Files-$(Option) $(SrcDir) $(!STF_WINDOWSSYSPATH)\drivers
+  set !STF_NCPA_FLUSH_COPYLIST = TRUE
+  CopyFilesInCopyList
+  exit
+
+[Source Media Descriptions]
+  1 = "Hyper-V Driver Disk", TAGFILE = hvdisk
+
+[ProductType]
+  STF_PRODUCT  = Winnt
+  STF_PLATFORM = I386
+
+[Files-Inf]
+  1, oemsetup.inf, SIZE=1000, RENAME=$(!UG_Filename)
+
+;
+; Driver files
+;
+[Files-hvnet]
+  1, hvnet.sys, SIZE=50000
+
+[LanguagesSupported]
+  ENG
+
+[OptionsTextENG]
+  hvnet = "Microsoft Hyper-V Virtual Network Adapter"
+
+[FileConstantsENG]
+  ProCaption   = "Windows NT Setup"
+  ProCancel    = "Cancel"
+  ProCancelMsg = "Windows NT Networking is not correctly installed.  "+
+                  "Are you sure you want to cancel copying files?"
+  ProCancelCap = "Network Setup Message"
+  ProText1     = "Copying:"
+  ProText2     = "To:"
+
+[DialogConstantsENG]
+  Help        = "&Help"
+  Exit        = "Cancel"
+  OK          = "OK"
+  HelpContext = ""
+  Continue    = "Continue"
+  Cancel      = "Cancel"

@@ -16,6 +16,7 @@ set(NTDDK_COMPILE_FLAGS
   "/Gz" # Use __stdcall calling convention
   "/GS-" # Disable buffer security checks
   "/FI${NTDDK_ADDITIONAL_FLAGS_FILE}" # Include file to disable RTC
+  "/Oi" # Enable intrinsic functions
   "/W3" # Warning level 3
   "/WX" # Treat warnings as errors
   )

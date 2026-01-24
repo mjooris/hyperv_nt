@@ -10,6 +10,8 @@
                 "DBG",
                 "DWINNT",
                 "_X86_",
+                "NDIS_MINIPORT_DRIVER",
+                "BINARY_COMPATIBLE=0",
                 "HVVMBUS_EXPORT_API"
             ],
             "windowsSdkVersion": "10.0.26100.0",
