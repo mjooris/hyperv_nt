@@ -77,7 +77,6 @@
 ;
 [HvCoreDrivers]
   hvvmbus = !SERVICE_KERNEL_DRIVER, "System Bus Extender", !SERVICE_ERROR_NORMAL, 1, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvvmbus.sys", 7
-  hvic    = !SERVICE_KERNEL_DRIVER, "Extended base", !SERVICE_ERROR_NORMAL, 1, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvic.sys", 7
 
 ;-----------------------------------------------------------------------
 ; OPTION TEXT SECTION
@@ -668,4 +667,3 @@ finish_InstallOption = +
 
 [Files-HvCoreDrivers]
   hvvmbus = 1, hvvmbus.sys
-  hvic    = 1, hvic.sys

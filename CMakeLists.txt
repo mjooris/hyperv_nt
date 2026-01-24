@@ -10,6 +10,5 @@ include_directories(${CMAKE_SOURCE_DIR}/include)
 
 # Driver projects.
 add_subdirectory(hvvmbus)
-add_subdirectory(hvic)
 add_subdirectory(hvmouse)
 add_subdirectory(hvnet)

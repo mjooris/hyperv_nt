@@ -104,53 +104,18 @@ HvpIcProcessNegotiateMessage(
 }
 
 NTSTATUS
-HvIcDispatchCreateClose(
-  IN PDEVICE_OBJECT DeviceObject,
-  IN PIRP Irp
+HvpIcInitialize(
+  IN PDRIVER_OBJECT   DriverObject,
+  IN PUNICODE_STRING  RegistryPath,
+  IN PDEVICE_OBJECT   VmbusDeviceObject
   )
 {
-  HvDbgPrint("Create/close IRP: 0x%X", Irp);
-
-  // Complete request right away.
-  Irp->IoStatus.Status = STATUS_SUCCESS;
-  Irp->IoStatus.Information = 0;
-  IoCompleteRequest(Irp, IO_NO_INCREMENT);
-
-  return STATUS_SUCCESS;
-}
-
-/// @brief Hyper-V Integration Components driver entry point.
-/// @param DriverObject A pointer to the driver object.
-/// @param RegistryPath The registry path for this driver.
-/// @return STATUS_SUCCESS if the driver was successfully initialized.
-NTSTATUS
-DriverEntry(
-  IN  PDRIVER_OBJECT  DriverObject,
-  IN  PUNICODE_STRING RegistryPath
-  )
-{
-  PDEVICE_OBJECT  vmbusDeviceObject;
   NTSTATUS        ntStatus;
 
   HvDbgPrint("Hyper-V IC driver starting");
 
-  // Ensure the driver is running on Hyper-V.
-  ntStatus = HvDetectHyperV();
-  if (!NT_SUCCESS(ntStatus)) {
-    return ntStatus;
-  }
-
-  // Get VMBus device object.
-  ntStatus = HvVmbusGetDeviceObject(&vmbusDeviceObject);
-  if (!NT_SUCCESS(ntStatus)) {
-    return ntStatus;
-  }
-
-  DriverObject->MajorFunction[IRP_MJ_CREATE]  = HvIcDispatchCreateClose;
-  DriverObject->MajorFunction[IRP_MJ_CLOSE]   = HvIcDispatchCreateClose;
-
   // Initialize heartbeat.
-  ntStatus = HvpHeartbeatInitialize(DriverObject, RegistryPath, vmbusDeviceObject);
+  ntStatus = HvpHeartbeatInitialize(DriverObject, RegistryPath, VmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
     HvDbgPrint("Failed to initialize heartbeat driver (0x%X)", ntStatus);
   }

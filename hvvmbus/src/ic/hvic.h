@@ -28,4 +28,11 @@ HvpIcProcessNegotiateMessage(
   OUT PVMBUS_VERSION           MessageVersion
   );
 
+NTSTATUS
+HvpIcInitialize(
+  IN PDRIVER_OBJECT   DriverObject,
+  IN PUNICODE_STRING  RegistryPath,
+  IN PDEVICE_OBJECT   VmbusDeviceObject
+  );
+
 #endif

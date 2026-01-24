@@ -1,5 +1,6 @@
 # Hyper-V VMBus driver.
 ntddk_add_driver(hvvmbus
+  # VMBus core.
   src/hvvmbus.c
   src/hypercall.c
   src/synic.c
@@ -8,6 +9,10 @@ ntddk_add_driver(hvvmbus
   src/vmbus_chan.c
   src/vmbus_chan_priv.c
   src/vmbus_priv.c
+
+  # Integration components.
+  src/ic/heartbeat.c
+  src/ic/hvic.c
   )
 
 # Enable exports for other drivers to use

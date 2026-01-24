@@ -36,5 +36,4 @@ jobs:
           name: Artifacts
           path: |
             build/hvvmbus/Debug/hvvmbus.sys
-            build/hvic/Debug/hvic.sys
             build/hvmouse/Debug/hvmouse.sys

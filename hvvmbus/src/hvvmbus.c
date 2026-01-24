@@ -6,6 +6,7 @@
 //
 
 #include "hvvmbus.h"
+#include "ic/hvic.h"
 
 /// @brief Represents the maximum 32-bit DMA address.
 const PHYSICAL_ADDRESS gMaxDmaAddr = { .QuadPart = MAXULONG };
@@ -91,6 +92,15 @@ DriverEntry(
   ntStatus = HvpVmbusInit(vmbusData);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
+  }
+
+  //
+  // Initialize integration components.
+  // These don't actually control any hardware and are part of the VMBus driver.
+  //
+  ntStatus = HvpIcInitialize(DriverObject, RegistryPath, vmbusData->DeviceObject);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvDbgPrint("Failed to initialize integration components (0x%X)", ntStatus);
   }
 
   HvDbgPrint("Hyper-V VMBus driver started");

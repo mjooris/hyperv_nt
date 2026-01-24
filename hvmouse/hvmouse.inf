@@ -30,7 +30,7 @@ DefaultDestDir = 12
 ; Install information for mouse port driver and mouse class driver.
 ;
 [hvmouse]
-CopyFiles = hvmouse_CopyFiles, mouclass_CopyFiles, hvvmbus_CopyFiles, hvic_CopyFiles
+CopyFiles = hvmouse_CopyFiles, mouclass_CopyFiles, hvvmbus_CopyFiles
 
 [hvmouse_CopyFiles]
 hvmouse.sys
@@ -39,7 +39,6 @@ hvmouse.sys
 AddService = hvmouse, 0x00000002, hvmouse_Service_Inst, hvmouse_EventLog_Inst ; Hyper-V mouse driver
 AddService = mouclass, , mouclass_Service_Inst, mouclass_EventLog_Inst        ; Mouse class driver
 AddService = hvvmbus, 0x00000002, hvvmbus_Service_Inst, hvvmbus_EventLog_Inst ; Hyper-V VMBus driver
-AddService = hvic, 0x00000002, hvic_Service_Inst, hvic_EventLog_Inst          ; Hyper-V integration components driver
 
 [hvmouse_Service_Inst]
 DisplayName     = %hvmouse.SvcDesc%
@@ -83,7 +82,6 @@ HKR, , TypesSupported, 0x00010001, 7
 [SourceDisksFiles]
 hvmouse.sys = 1
 hvvmbus.sys = 1
-hvic.sys    = 1
 
 ;
 ; User visible strings
@@ -95,7 +93,6 @@ HyperVMouse       = "Microsoft Hyper-V Virtual Mouse"
 hvmouse.SvcDesc   = "Hyper-V Mouse Driver"
 mouclass.SvcDesc  = "Mouse Class Driver"
 hvvmbus.SvcDesc   = "Hyper-V VMBus Driver"
-hvic.SvcDesc      = "Hyper-V Integration Components Driver"
 
 ;
 ; Install information for VMBus driver.
@@ -116,25 +113,4 @@ AddReg = hvvmbus_EventLog_AddReg
 
 [hvvmbus_EventLog_AddReg]
 HKR, , EventMessageFile, 0x00020000, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvvmbus.sys"
-HKR, , TypesSupported, 0x00010001, 7
-
-;
-; Install information for integration components.
-;
-[hvic_CopyFiles]
-hvic.sys
-
-[hvic_Service_Inst]
-DisplayName     = %hvic.SvcDesc%
-ServiceType     = 1                  ; SERVICE_KERNEL_DRIVER
-StartType       = 1                  ; SERVICE_SYSTEM_START
-ErrorControl    = 1                  ; SERVICE_ERROR_NORMAL
-LoadOrderGroup  = Extended base
-ServiceBinary   = %12%\hvic.sys
-
-[hvic_EventLog_Inst]
-AddReg = hvic_EventLog_AddReg
-
-[hvic_EventLog_AddReg]
-HKR, , EventMessageFile, 0x00020000, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvic.sys"
 HKR, , TypesSupported, 0x00010001, 7
