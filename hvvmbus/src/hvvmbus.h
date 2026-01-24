@@ -99,6 +99,19 @@ typedef struct _HVCHANNEL_DATA {
   ULONG               RxRingLength;
   // RX ring spinlock.
   KSPIN_LOCK          RxRingLock;
+
+  // VmbusMessageTypeCreateGpadlResponse GPADL ID from Hyper-V.
+  ULONG       CreateGpadlResponseGpadlId;
+  // VmbusMessageTypeCreateGpadlResponse result from Hyper-V.
+  HV_RESULT   CreateGpadlResponseResult;
+  // Event raised when VmbusMessageTypeCreateGpadlResponse is received.
+  HV_EVENT    CreateGpadlResponseEvent;
+  // VmbusMessageTypeOpenChannelResponse open ID from Hyper-V.
+  ULONG       OpenResponseOpenId;
+  // VmbusMessageTypeOpenChannelResponse result from Hyper-V.
+  HV_RESULT   OpenResponseResult;
+  // Event raised when VmbusMessageTypeOpenChannelResponse is received.
+  HV_EVENT    OpenResponseEvent;
 } HVCHANNEL_DATA, *PHVCHANNEL_DATA;
 
 //
@@ -150,16 +163,6 @@ typedef struct _HVVMBUS_DATA {
 
   // Event raised when VmbusMessageTypeRequestChannelsDone is received.
   HV_EVENT          RequestChannelsEvent;
-
-  // VmbusMessageTypeOpenChannelResponse message data from Hyper-V.
-  VMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE OpenChannelResponse;
-  // Event raised when VmbusMessageTypeOpenChannelResponse is received.
-  HV_EVENT                            OpenChannelResponseEvent;
-
-  // VmbusMessageTypeCreateGpadlResponse message data from Hyper-V.
-  VMBUS_MESSAGE_CREATE_GPADL_RESPONSE CreateGpadlResponse;
-  // Event raised when VmbusMessageTypeCreateGpadlResponse is received.
-  HV_EVENT                            CreateGpadlResponseEvent;
 
   // VmbusMessageTypeConnectResponse message data from Hyper-V.
   VMBUS_MESSAGE_CONNECT_RESPONSE ConnectResponse;

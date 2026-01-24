@@ -210,14 +210,15 @@ typedef struct {
 // Sent from the guest to the Hyper-V host to open a VMBus channel.
 //
 typedef struct {
+  // VMBus message header.
   VMBUS_MESSAGE_HEADER Header;
 
   // Channel ID that was opened.
-  ULONG ChannelId;
+  ULONG     ChannelId;
   //
-  ULONG OpenId;
+  ULONG     OpenId;
   // Channel open result.
-  ULONG Result;
+  HV_RESULT Result;
 } VMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE, *PVMBUS_MESSAGE_OPEN_CHANNEL_RESPONSE;
 
 //

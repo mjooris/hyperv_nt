@@ -59,6 +59,7 @@ HvpVmbusMessageDpc(
 {
   PHV_MESSAGE     hvMessage;
   PVMBUS_MESSAGE  vmbusMessage;
+  ULONG           channelId;
 
   // Get incoming message for VMBus.
   hvMessage = &VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE];
@@ -89,13 +90,21 @@ HvpVmbusMessageDpc(
       break;
 
     case VmbusMessageTypeOpenChannelResponse:
-      RtlCopyMemory(&VmbusData->OpenChannelResponse, vmbusMessage, sizeof (VmbusData->OpenChannelResponse));
-      HvSetEvent(&VmbusData->OpenChannelResponseEvent);
+      channelId = vmbusMessage->OpenChannelResponse.ChannelId;
+      if (VmbusData->ChannelMap[channelId] != NULL) {
+        VmbusData->ChannelMap[channelId]->OpenResponseOpenId = vmbusMessage->OpenChannelResponse.OpenId;
+        VmbusData->ChannelMap[channelId]->OpenResponseResult = vmbusMessage->OpenChannelResponse.Result;
+        HvSetEvent(&VmbusData->ChannelMap[channelId]->OpenResponseEvent);
+      }
       break;
 
     case VmbusMessageTypeCreateGpadlResponse:
-      RtlCopyMemory(&VmbusData->CreateGpadlResponse, vmbusMessage, sizeof (VmbusData->CreateGpadlResponse));
-      HvSetEvent(&VmbusData->CreateGpadlResponseEvent);
+      channelId = vmbusMessage->CreateGpadlResponse.ChannelId;
+      if (VmbusData->ChannelMap[channelId] != NULL) {
+        VmbusData->ChannelMap[channelId]->CreateGpadlResponseGpadlId  = vmbusMessage->CreateGpadlResponse.GpadlId;
+        VmbusData->ChannelMap[channelId]->CreateGpadlResponseResult   = vmbusMessage->CreateGpadlResponse.Result;
+        HvSetEvent(&VmbusData->ChannelMap[channelId]->CreateGpadlResponseEvent);
+      }
       break;
 
     case VmbusMessageTypeRequestChannelsDone:
@@ -290,8 +299,6 @@ HvpVmbusInit(
 
   // Setup various events for synchronous VMBus activities.
   HvInitializeEvent(&VmbusData->RequestChannelsEvent);
-  HvInitializeEvent(&VmbusData->OpenChannelResponseEvent);
-  HvInitializeEvent(&VmbusData->CreateGpadlResponseEvent);
   HvInitializeEvent(&VmbusData->ConnectResponseEvent);
 
   // Clear all channel data.

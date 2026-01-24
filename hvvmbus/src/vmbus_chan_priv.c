@@ -61,6 +61,9 @@ HvpVmbusChannelOfferDpc(
   KeInitializeTimer(&channelData->DebugStatsTimer);
   KeInitializeDpc(&channelData->DebugStatsDpc, (PKDEFERRED_ROUTINE) HvpVmbusChannelStatsDpc, channelData);
 
+  HvInitializeEvent(&channelData->CreateGpadlResponseEvent);
+  HvInitializeEvent(&channelData->OpenResponseEvent);
+
   // Add channel to channel data.
   KeAcquireSpinLockAtDpcLevel(&VmbusData->ChannelMapLock);
   VmbusData->ChannelMap[channelData->ChannelId] = channelData;
