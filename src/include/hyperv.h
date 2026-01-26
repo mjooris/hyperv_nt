@@ -10,7 +10,18 @@
 
 #pragma pack(push, 1)
 
-typedef GUID  HV_GUID, *PHV_GUID;
+//
+// GUID structure (16 bytes).
+//
+typedef union {
+  struct {
+    ULONG   Data1;
+    USHORT  Data2;
+    USHORT  Data3;
+    UCHAR   Data4[8];
+  };
+  UCHAR Bytes[16];
+} HV_GUID, *PHV_GUID;
 
 //
 // Hypercall MSRs.

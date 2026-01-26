@@ -4,11 +4,12 @@ project(hyperv_nt)
 # Include ntddk module.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(ntddk)
+include(hyperv)
 
 # Common include directory.
-include_directories(${CMAKE_SOURCE_DIR}/include)
+include_directories(${CMAKE_SOURCE_DIR}/src/include)
 
-# Driver projects.
-add_subdirectory(hvvmbus)
-add_subdirectory(hvmouse)
-add_subdirectory(hvnet)
+# Drivers.
+add_subdirectory(src/vmbus)
+add_subdirectory(src/mouse)
+add_subdirectory(src/network)

@@ -56,7 +56,7 @@ HvVmbusChannelGetType(
   OUT PHV_GUID  ChannelType
   )
 {
-  RtlCopyMemory(ChannelType, &((PHVCHANNEL_DATA)(ChannelHandle))->ChannelType, sizeof (ChannelType));
+  RtlCopyMemory(ChannelType, &((PHVCHANNEL_DATA)(ChannelHandle))->ChannelType, sizeof (*ChannelType));
 }
 
 HYPERV_API
@@ -66,7 +66,7 @@ HvVmbusChannelGetInstanceId(
   OUT PHV_GUID  ChannelInstanceId
   )
 {
-  RtlCopyMemory(ChannelInstanceId, &((PHVCHANNEL_DATA)(ChannelHandle))->InstanceId, sizeof (ChannelInstanceId));
+  RtlCopyMemory(ChannelInstanceId, &((PHVCHANNEL_DATA)(ChannelHandle))->InstanceId, sizeof (*ChannelInstanceId));
 }
 
 HYPERV_API

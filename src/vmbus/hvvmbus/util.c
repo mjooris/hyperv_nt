@@ -177,3 +177,104 @@ HvWaitEvent(
 
   return (ntStatus == STATUS_SUCCESS);
 }
+
+HYPERV_API
+NTSTATUS
+HvGuidFromUnicodeString(
+  IN  PUNICODE_STRING String,
+  OUT PHV_GUID        Guid    
+  )
+{
+  WCHAR   char1;
+  WCHAR   char2;
+  UCHAR   value;
+  ULONG   sIndex;
+  ULONG   gIndex;
+
+  //
+  // Convert string to GUID.
+  // GUID strings have 36 characters always.
+  //
+  // 12345678-1234-1234-1234-123456789abc
+  //
+  sIndex = 0;
+  gIndex = 0;
+  while (sIndex < 36) {
+    //
+    // Skip over hyphens, ensuring they are hyphens.
+    //
+    if ((sIndex == 8) || (sIndex == 13) || (sIndex == 18) || (sIndex == 23)) {
+      if (String->Buffer[sIndex] != '-') {
+        return STATUS_INVALID_PARAMETER;
+      }
+      sIndex++;
+      continue;
+    }
+
+    char1 = String->Buffer[sIndex];
+    char2 = String->Buffer[sIndex + 1];
+
+    if ((char1 >= '0') && (char1 <= '9')) {
+      char1 -= '0';
+    } else if ((char1 >= 'a') && (char1 <= 'f')) {
+      char1 = (char1 - 'a') + 10;
+    } else if ((char1 >= 'A') && (char1 <= 'F')) {
+      char1 = (char1 - 'A') + 10;
+    } else {
+      return STATUS_INVALID_PARAMETER;
+    }
+    if ((char2 >= '0') && (char2 <= '9')) {
+      char2 -= '0';
+    } else if ((char2 >= 'a') && (char2 <= 'f')) {
+      char2 = (char2 - 'a') + 10;
+    } else if ((char2 >= 'A') && (char2 <= 'F')) {
+      char2 = (char2 - 'A') + 10;
+    } else {
+      return STATUS_INVALID_PARAMETER;
+    }
+
+    value = ((char1 & 0xF) << 4) | (char2 & 0xF);
+
+    //
+    // Populate GUID structure.
+    //
+    switch (gIndex) {
+      //
+      // First dword needs to be little endian.
+      //
+      case 0:
+        Guid->Bytes[3] = value;
+        break;
+      case 1:
+        Guid->Bytes[2] = value;
+        break;
+      case 2:
+        Guid->Bytes[1] = value;
+        break;
+      case 3:
+        Guid->Bytes[0] = value;
+        break;
+
+      //
+      // Second and third words need to be little endian.
+      //
+      case 4:
+      case 6:
+        Guid->Bytes[gIndex + 1] = value;
+        break;
+      case 5:
+      case 7:
+        Guid->Bytes[gIndex - 1] = value;
+        break;
+
+      default:
+        Guid->Bytes[gIndex] = value;
+        break;
+    }
+
+    gIndex++;
+    sIndex += 2;
+  }
+
+  return STATUS_SUCCESS;
+}

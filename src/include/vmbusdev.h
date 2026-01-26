@@ -1,0 +1,25 @@
+//
+// hyperv.h
+// Hyper-V VMBus interface definitions
+//
+// Copyright © 2026 John Davis. All rights reserved.
+//
+
+#ifndef _HV_VMBUS_DEV_
+#define _HV_VMBUS_DEV_
+
+//
+// VMBus device type IDs.
+//
+// Heartbeat (57164f39-9115-4e78-ab55-382f3bd5422d)
+#define VMBUS_ID_ICHEARTBEAT      { 0x57164F39, 0x9115, 0x4E78, { 0xAB, 0x55, 0x38, 0x2F, 0x3b, 0xD5, 0x42, 0x2D } }
+// Guest shutdown (0e0b6031-5213-4934-818b-38d90ced39db)
+#define VMBUS_ID_ICSHUTDOWN       { 0x0E0B6031, 0x5213, 0x4934, { 0x81, 0x8B, 0x38, 0xD9, 0x0C, 0xED, 0x39, 0xDB } }
+// Synthetic keyboard (f912ad6d-2b17-48ea-bd65-f927a61c7684)
+#define VMBUS_ID_KEYBOARD         { 0xF912AD6D, 0x2B17, 0x48EA, { 0xBD, 0x65, 0xF9, 0x27, 0xA6, 0x1C, 0x76, 0x84 } }
+// Synthetic mouse (cfa8b69e-5b4a-4cc0-b98b-8ba1a1f3f95a)
+#define VMBUS_ID_MOUSE            { 0xCFA8B69E, 0x5B4A, 0x4CC0, { 0xB9, 0x8B, 0x8B, 0xA1, 0xA1, 0xF3, 0xF9, 0x5A } }
+// Synthetic network (f8615163-df3e-46c5-913f-f2d2f965ed0e)
+#define VMBUS_ID_NETWORK          { 0xF8615163, 0xDF3E, 0x46C5, { 0x91, 0x3F, 0xF2, 0xD2, 0xF9, 0x65, 0xED, 0x0E } }
+
+#endif

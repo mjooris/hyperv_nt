@@ -321,7 +321,6 @@ HvpNetSetupBuffers(
   HYPERV_NET_MSG        networkMsg;
   PHYPERV_NET_MSG       networkCompMsg;
   HYPERV_NET_MSG_STATUS netStatus;
-  NDIS_STATUS           ndisStatus;
   NTSTATUS              ntStatus;
 
   //
@@ -342,6 +341,8 @@ HvpNetSetupBuffers(
     &NetAdapterData->RxBufferGpadlId
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
+      "Failed to create RX GPADL (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -352,6 +353,8 @@ HvpNetSetupBuffers(
     &NetAdapterData->TxBufferGpadlId
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
+      "Failed to create TX GPADL (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -376,6 +379,8 @@ HvpNetSetupBuffers(
     0
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
+      "Failed to send RX buffer message (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -427,6 +432,8 @@ HvpNetSetupBuffers(
     0
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
+      "Failed to send TX buffer message (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -456,16 +463,12 @@ HvpNetSetupBuffers(
   NetAdapterData->TxSectionCount = NetAdapterData->TxBufferLength / NetAdapterData->TxSectionLength;
   NetAdapterData->TxIndexMapLength = ((NetAdapterData->TxSectionCount * sizeof (ULONG)) / 32) + sizeof (ULONG);
 
-  ndisStatus = NdisAllocateMemory(
-    (PVOID*) &NetAdapterData->TxIndexMap,
-    NetAdapterData->TxIndexMapLength,
-    0,
-    HighestAcceptableMax
-  );
-  if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    return STATUS_INSUFFICIENT_RESOURCES;
+  ntStatus = HvAllocateBuffer(NetAdapterData->TxIndexMapLength, &NetAdapterData->TxIndexMap, NULL);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
+      "Failed to allocate TX index map (0x%X)", ntStatus);
+    return ntStatus;
   }
-  NdisZeroMemory(NetAdapterData->TxIndexMap, NetAdapterData->TxIndexMapLength);
   HvNetDbgPrint(NetAdapterData, HV_NET_DBG_INIT, "TX buffer map at 0x%X with %u sections",
     NetAdapterData->TxIndexMap, NetAdapterData->TxSectionCount);
 
@@ -475,9 +478,13 @@ HvpNetSetupBuffers(
     NULL
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
+      "Failed to allocate TX packet array (0x%X)", ntStatus);
     return ntStatus;
   }
-  NdisZeroMemory(NetAdapterData->TxPackets, sizeof (NetAdapterData->TxPackets[0]) * NetAdapterData->TxSectionCount);
+
+  RtlZeroMemory(NetAdapterData->TxIndexMap, NetAdapterData->TxIndexMapLength);
+  RtlZeroMemory(NetAdapterData->TxPackets, sizeof (NetAdapterData->TxPackets[0]) * NetAdapterData->TxSectionCount);
 
   return STATUS_SUCCESS;
 }

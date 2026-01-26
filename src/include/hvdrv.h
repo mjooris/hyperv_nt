@@ -8,6 +8,7 @@
 #ifndef _HV_DRV_
 #define _HV_DRV_
 
+#include "hvdev.h"
 #include "vmbus.h"
 
 #define BIT0  (1<<0)
@@ -73,8 +74,9 @@
 //
 // VMBus device.
 //
-#define HV_VMBUS_ROOT_PATH        L"\\Device\\hvvmbus"
-#define FILE_DEVICE_HVVMBUS       0x00009F64
+#define HV_VMBUS_NT_DEVICE_NAME     L"\\Device\\hvvmbus"
+#define HV_VMBUS_DOS_DEVICE_NAME    L"\\DosDevices\\hvvmbus"
+
 typedef PVOID HV_HANDLE, *PHV_HANDLE;
 
 //
@@ -174,6 +176,13 @@ HvWaitEvent(
   IN ULONG      MsToWait
   );
 
+HYPERV_API
+NTSTATUS
+HvGuidFromUnicodeString(
+  IN  PUNICODE_STRING String,
+  OUT PHV_GUID        Guid    
+  );
+
 //
 // VMBus functions.
 //
@@ -199,6 +208,15 @@ HvVmbusGetNextChannel(
   IN     PDEVICE_OBJECT VmbusDeviceObject,
   IN     PHV_GUID       ChannelType,
   IN OUT PULONG         ChannelId,
+     OUT PHV_HANDLE     ChannelHandle
+  );
+
+HYPERV_API
+NTSTATUS
+HvVmbusGetChannelInstance(
+  IN     PDEVICE_OBJECT VmbusDeviceObject,
+  IN     PHV_GUID       ChannelType,
+  IN     PHV_GUID       ChannelInstanceId,
      OUT PHV_HANDLE     ChannelHandle
   );
 

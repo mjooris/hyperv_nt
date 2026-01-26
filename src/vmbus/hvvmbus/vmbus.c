@@ -20,7 +20,7 @@ HvVmbusGetDeviceObject(
   NTSTATUS        ntStatus;
 
   // Get pointer to VMBus device object.
-  RtlInitUnicodeString(&unicodeDeviceName, HV_VMBUS_ROOT_PATH);
+  RtlInitUnicodeString(&unicodeDeviceName, HV_VMBUS_NT_DEVICE_NAME);
   ntStatus = IoGetDeviceObjectPointer(
     &unicodeDeviceName,
     FILE_READ_ATTRIBUTES,

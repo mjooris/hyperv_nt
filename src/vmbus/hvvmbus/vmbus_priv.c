@@ -7,8 +7,85 @@
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#include <stdio.h>
 #include "hvvmbus.h"
+
+VOID HalDisplayString(PSZ text);
+int sprintf(char *buffer, const char *format, ...);
+
+typedef struct _NLS_DATA_BLOCK {
+    PVOID AnsiCodePageData;
+    PVOID OemCodePageData;
+    PVOID UnicodeCaseTableData;
+} NLS_DATA_BLOCK, *PNLS_DATA_BLOCK;
+
+typedef struct _ARC_DISK_SIGNATURE {
+    LIST_ENTRY ListEntry;
+    ULONG   Signature;
+    PCHAR   ArcName;
+    ULONG   CheckSum;
+    BOOLEAN ValidPartitionTable;
+} ARC_DISK_SIGNATURE, *PARC_DISK_SIGNATURE;
+
+typedef struct _ARC_DISK_INFORMATION {
+    LIST_ENTRY DiskSignatures;
+} ARC_DISK_INFORMATION, *PARC_DISK_INFORMATION;
+
+typedef enum _CONFIGURATION_CLASS {
+    SystemClass,
+    ProcessorClass,
+    CacheClass,
+    AdapterClass,
+    ControllerClass,
+    PeripheralClass,
+    MemoryClass,
+    MaximumClass
+} CONFIGURATION_CLASS, *PCONFIGURATION_CLASS;
+
+typedef struct _CONFIGURATION_COMPONENT {
+    CONFIGURATION_CLASS Class;
+    CONFIGURATION_TYPE Type;
+    DEVICE_FLAGS Flags;
+    USHORT Version;
+    USHORT Revision;
+    ULONG Key;
+    ULONG AffinityMask;
+    ULONG ConfigurationDataLength;
+    ULONG IdentifierLength;
+    PCHAR Identifier;
+} CONFIGURATION_COMPONENT, *PCONFIGURATION_COMPONENT;
+
+typedef struct _CONFIGURATION_COMPONENT_DATA {
+    struct _CONFIGURATION_COMPONENT_DATA *Parent;
+    struct _CONFIGURATION_COMPONENT_DATA *Child;
+    struct _CONFIGURATION_COMPONENT_DATA *Sibling;
+    CONFIGURATION_COMPONENT ComponentEntry;
+    PVOID ConfigurationData;
+} CONFIGURATION_COMPONENT_DATA, *PCONFIGURATION_COMPONENT_DATA;
+
+typedef struct _LOADER_PARAMETER_BLOCK {
+    LIST_ENTRY LoadOrderListHead;
+    LIST_ENTRY MemoryDescriptorListHead;
+    LIST_ENTRY BootDriverListHead;
+    ULONG KernelStack;
+    ULONG Prcb;
+    ULONG Process;
+    ULONG Thread;
+    ULONG RegistryLength;
+    PVOID RegistryBase;
+    PCONFIGURATION_COMPONENT_DATA ConfigurationRoot;
+    PCHAR ArcBootDeviceName;
+    PCHAR ArcHalDeviceName;
+    PCHAR NtBootPathName;
+    PCHAR NtHalPathName;
+    PCHAR LoadOptions;
+    PNLS_DATA_BLOCK NlsData;
+    PARC_DISK_INFORMATION ArcDiskInformation;
+    PVOID OemFontFile;
+    struct _SETUP_LOADER_BLOCK *SetupLoaderBlock;
+    ULONG Spare1;
+} LOADER_PARAMETER_BLOCK, *PLOADER_PARAMETER_BLOCK;
+
+extern PLOADER_PARAMETER_BLOCK KeLoaderBlock;
 
 static const VMBUS_VERSION mVmbusVersions[] = {
   VMBUS_VERSION_WS2008R2,

@@ -32,6 +32,8 @@
 
 #define HV_NETWORK_TX_TRANS_ID_HIGH         0xFA644856
 
+#define HV_NETWORK_CONFIG_INSTANCE_ID       NDIS_STRING_CONST("InstanceId")
+
 typedef struct {
   // List entry linkage.
   LIST_ENTRY  RequestList;
@@ -152,7 +154,7 @@ extern NDIS_PHYSICAL_ADDRESS HighestAcceptableMax;
 
 #if DBG
 #define HvNetDbgPrint(netAdapterData, level, fmt, ...) { \
-  if ((level == HV_NET_DBG_ALL) || (netAdapterData->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
+  if ((level == HV_NET_DBG_ALL) || ((netAdapterData)->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
 }
 #else
 #define HvNetDbgPrint(netAdapterData, level, fmt, ...)

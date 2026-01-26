@@ -33,8 +33,11 @@ HvNetNdisInitialize(
   IN  NDIS_HANDLE   WrapperConfigurationContext
   )
 {
+  PNDIS_CONFIGURATION_PARAMETER configParam;
+  NDIS_STRING                   instanceIdStr = HV_NETWORK_CONFIG_INSTANCE_ID;
+
   HV_HANDLE             channelHandle;
-  ULONG                 channelId;
+  HV_GUID               channelInstanceId;
   PHV_NET_ADAPTER_DATA  netAdapterData;
   NDIS_HANDLE           configHandle;
   UINT                  mediumIndex;
@@ -53,37 +56,68 @@ HvNetNdisInitialize(
   }
 
   if (mediumIndex == MediumArraySize) {
+    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL, "Medium not supported");
     return NDIS_STATUS_UNSUPPORTED_MEDIA;
   }
   *SelectedMediumIndex = mediumIndex;
-
-  //
-  // Locate network device object. TODO handle more than one.
-  //
-  channelId = 0;
-  ntStatus = HvVmbusGetNextChannel(
-    mHvNetData.VmbusDeviceObject,
-    &mVmbusNetworkId,
-    &channelId,
-    &channelHandle
-  );
-  if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to get channel VMBus network device object (0x%X)", ntStatus);
-    return NDIS_STATUS_ADAPTER_NOT_FOUND;
-  }
-
-  HvDbgPrint("Got network adapter on channel %u", channelId);
 
   //
   // Open the NDIS config space.
   //
   NdisOpenConfiguration(&ndisStatus, &configHandle, WrapperConfigurationContext);
   if (ndisStatus != NDIS_STATUS_SUCCESS) {
-   // NdisFreeMemory(netAdapterData, sizeof (*netAdapterData), 0);
+    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL,
+      "Failed to open configuration (0x%X)", ndisStatus);
     return ndisStatus;
   }
 
-  HvDbgPrint("in here");
+  //
+  // Get the adapter instance ID from the registry.
+  //
+  NdisReadConfiguration(
+    &ndisStatus,
+    &configParam,
+    configHandle,
+    &instanceIdStr,
+    NdisParameterString
+  );
+  if (ndisStatus != NDIS_STATUS_SUCCESS) {
+    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL,
+      "Failed to read instance ID (0x%X)", ndisStatus);
+    return ndisStatus;
+  }
+
+  //
+  // Convert string to GUID.
+  //
+  ntStatus = HvGuidFromUnicodeString(&configParam->ParameterData.StringData, &channelInstanceId);
+  NdisCloseConfiguration(configHandle);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL,
+      "Failed to parse instance ID (0x%X)", ntStatus);
+    return NDIS_STATUS_ADAPTER_NOT_FOUND;
+  }
+
+  HvDbgPrint("Instance ID: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+    channelInstanceId.Data1, channelInstanceId.Data2, channelInstanceId.Data3,
+    channelInstanceId.Data4[0], channelInstanceId.Data4[1], channelInstanceId.Data4[2], channelInstanceId.Data4[3],
+    channelInstanceId.Data4[4], channelInstanceId.Data4[5], channelInstanceId.Data4[6], channelInstanceId.Data4[7]
+  );
+
+  //
+  // Get the Hyper-V network adapter channel handle.
+  //
+  ntStatus = HvVmbusGetChannelInstance(
+    mHvNetData.VmbusDeviceObject,
+    &mVmbusNetworkId,
+    &channelInstanceId,
+    &channelHandle
+  );
+  if (!NT_SUCCESS(ntStatus)) {
+    HvDbgPrint("Failed to get channel VMBus network device object (0x%X)", ntStatus);
+    return NDIS_STATUS_ADAPTER_NOT_FOUND;
+  }
+  HvDbgPrint("Got network adapter on channel %u", HvVmbusChannelGetId(channelHandle));
 
   //
   // Create the adapter data.
@@ -104,7 +138,7 @@ HvNetNdisInitialize(
   netAdapterData->DebugLevel = HV_NET_DBG_INIT;
   HvVmbusChannelSetDebug(channelHandle, HVCHANNEL_DEBUG_MGMT | HVCHANNEL_DEBUG_MSG_WRAP);
 
-  HvVmbusChannelSetStatsDebug(channelHandle, TRUE);
+  //HvVmbusChannelSetStatsDebug(channelHandle, TRUE);
 
 
   netAdapterData->ChannelHandle = channelHandle;
