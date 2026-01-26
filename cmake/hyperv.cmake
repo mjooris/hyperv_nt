@@ -44,6 +44,6 @@ function(hyperv_add_library _target)
 
   add_custom_command(
     TARGET ${_target} POST_BUILD
-    COMMAND ${POWERSHELL_EXECUTABLE} -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/scripts/patch_exe_os_version.ps1" $<TARGET_FILE:${_target}>
+    COMMAND ${POWERSHELL_EXECUTABLE} -ExecutionPolicy Bypass -File "${CMAKE_SOURCE_DIR}/tools/patch_exe_os_version.ps1" $<TARGET_FILE:${_target}>
   )
 endfunction()
