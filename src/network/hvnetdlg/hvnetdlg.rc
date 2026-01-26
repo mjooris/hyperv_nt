@@ -1,0 +1,12 @@
+#include <windows.h>
+#include <ntverp.h>
+
+#include "hvversion.h"
+
+#define	VER_FILETYPE	              VFT_DLL
+#define VER_FILESUBTYPE             VFT2_UNKNOWN
+#define VER_FILEDESCRIPTION_STR     "Hyper-V Network Driver Dialog DLL"
+#define VER_INTERNALNAME_STR        "hvnetdlg.dll"
+#define VER_ORIGINALFILENAME_STR    "hvnetdlg.dll" 
+
+#include "common.ver"

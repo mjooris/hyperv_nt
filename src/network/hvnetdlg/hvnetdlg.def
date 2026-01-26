@@ -1,0 +1,4 @@
+LIBRARY hvnetdlg
+EXPORTS
+  GetNextHvNetworkDevice
+  GetHvNetworkDeviceList
