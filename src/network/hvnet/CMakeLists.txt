@@ -2,9 +2,9 @@
 # Hyper-V network driver.
 #
 hyperv_add_driver(hvnet
-  src/hvnet.c
-  src/hvnet_priv.c
-  src/hvnet_rndis.c
+  hvnet.c
+  hvnet_priv.c
+  hvnet_rndis.c
 )
 
 #
