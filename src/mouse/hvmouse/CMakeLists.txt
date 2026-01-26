@@ -1,6 +1,11 @@
+#
 # Hyper-V mouse driver.
-ntddk_add_driver(hvmouse
+#
+hyperv_add_driver(hvmouse
   hvmouse.c
-  )
+)
 
+#
+# Link to main VMBus driver.
+#
 target_link_libraries(hvmouse hvvmbus)
