@@ -1,3 +1,10 @@
+//
+// hvnetdlg.rc
+// Hyper-V network driver dialog DLL
+//
+// Copyright © 2026 John Davis. All rights reserved.
+//
+
 #include <windows.h>
 #include <ntverp.h>
 
