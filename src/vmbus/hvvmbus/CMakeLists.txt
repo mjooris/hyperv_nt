@@ -15,6 +15,9 @@ hyperv_add_driver(hvvmbus
   # Integration components.
   ic/heartbeat.c
   ic/hvic.c
+
+  # Resource file.
+  hvvmbus.rc
 )
 
 #

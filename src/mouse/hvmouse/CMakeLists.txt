@@ -3,6 +3,8 @@
 #
 hyperv_add_driver(hvmouse
   hvmouse.c
+
+  hvmouse.rc
 )
 
 #

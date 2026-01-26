@@ -5,6 +5,8 @@ hyperv_add_driver(hvnet
   hvnet.c
   hvnet_priv.c
   hvnet_rndis.c
+
+  hvnet.rc
 )
 
 #
