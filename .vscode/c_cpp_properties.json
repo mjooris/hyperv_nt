@@ -3,7 +3,7 @@
         {
             "name": "NT4",
             "includePath": [
-                "${workspaceFolder}/include",
+                "${workspaceFolder}/src/include",
                 "${workspaceFolder}/ddk/nt4_ddk/inc"
             ],
             "defines": [
