@@ -217,6 +217,13 @@ HvVmbusGetChannelInstance(
   );
 
 HYPERV_API
+NTSTATUS
+HvVmbusGetVersion(
+  IN  PDEVICE_OBJECT  VmbusDeviceObject,
+  OUT PVMBUS_VERSION  Version
+  );
+
+HYPERV_API
 VOID
 HvVmbusChannelSetDebug(
   IN HV_HANDLE  ChannelHandle,

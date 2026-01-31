@@ -25,14 +25,6 @@
 #define VMBUS_GPADL_MAX_PAGES  8192
 
 //
-// VMBus version structure.
-//
-typedef struct {
-  USHORT Major;
-  USHORT Minor;
-} VMBUS_VERSION, *PVMBUS_VERSION;
-
-//
 // VMBus protocol versions.
 //
 // 0.13 - Windows Server 2008
@@ -41,21 +33,28 @@ typedef struct {
 // 3.0  - Windows 8.1 and Server 2012 R2
 // 4.0  - Windows 10 v1607 and Server 2016
 // 4.1  - Windows 10 v1709
-// 5.0  - Windows 10 (newer)
+// 5.0  - Windows 10 (newer?)
 // 5.1  - Windows 10 v1803
 // 5.2  - Windows 10 v1809 and Server 2019
 // 5.3  - Windows Server 2022
+// 6.0  - ?
 //
-#define VMBUS_VERSION_WS2008        { 0, 13 }
-#define VMBUS_VERSION_WS2008R2      { 1, 1 }
-#define VMBUS_VERSION_WIN8          { 2, 4 }
-#define VMBUS_VERSION_WIN8_1        { 3, 0 }
-#define VMBUS_VERSION_WIN10         { 4, 0 }
-#define VMBUS_VERSION_WIN10_V4_1    { 4, 1 }
-#define VMBUS_VERSION_WIN10_V5      { 5, 0 }
-#define VMBUS_VERSION_WIN10_V5_1    { 5, 1 }
-#define VMBUS_VERSION_WIN10_V5_2    { 5, 2 }
-#define VMBUS_VERSION_WIN10_V5_3    { 5, 3 }
+typedef ULONG VMBUS_VERSION, *PVMBUS_VERSION;
+
+#define MAKE_VMBUS_VERSION(major, minor)    ((((minor) << 16) & 0xFFFF0000) | ((major) & 0x0000FFFF))
+#define GET_VMBUS_VERSION_MAJOR(version)    ((version) & 0xFFFF)
+#define GET_VMBUS_VERSION_MINOR(version)    (((version) >> 16) & 0xFFFF)
+
+#define VMBUS_VERSION_WS2008              MAKE_VMBUS_VERSION(0, 13)
+#define VMBUS_VERSION_WS2008R2            MAKE_VMBUS_VERSION(1, 1)
+#define VMBUS_VERSION_WIN8_WS2012         MAKE_VMBUS_VERSION(2, 4)
+#define VMBUS_VERSION_WIN81_WS2012R2      MAKE_VMBUS_VERSION(3, 0)
+#define VMBUS_VERSION_WIN10_RS1_WS2016    MAKE_VMBUS_VERSION(4, 0)
+#define VMBUS_VERSION_WIN10_RS3           MAKE_VMBUS_VERSION(4, 1)
+#define VMBUS_VERSION_WIN10_V5            MAKE_VMBUS_VERSION(5, 0)
+#define VMBUS_VERSION_WIN10_RS4           MAKE_VMBUS_VERSION(5, 1)
+#define VMBUS_VERSION_WIN10_RS5_WS2019    MAKE_VMBUS_VERSION(5, 2)
+#define VMBUS_VERSION_WS2022              MAKE_VMBUS_VERSION(5, 3)
 
 //
 // VMBus message types.

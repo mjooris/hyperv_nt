@@ -317,21 +317,16 @@ HvpVmbusConnect(
   IN OUT PHVVMBUS_DATA VmbusData
   )
 {
-  VMBUS_VERSION  vmbusVersion2008   = VMBUS_VERSION_WS2008;
-  VMBUS_VERSION  vmbusVersion2008R2 = VMBUS_VERSION_WS2008R2;
   NTSTATUS       ntStatus;
 
   for (int i = 0; i < ARRSIZE(mVmbusVersions); i++) {
-    HvDbgPrint("Attempting connection with VMBus version %u.%u", mVmbusVersions[i].Major, mVmbusVersions[i].Minor);
+    HvDbgPrint("Attempting connection with VMBus version %u.%u", GET_VMBUS_VERSION_MAJOR(mVmbusVersions[i]), GET_VMBUS_VERSION_MINOR(mVmbusVersions[i]));
     ntStatus = HvpVmbusNegotiateConnection(VmbusData, mVmbusVersions[i]);
     if (NT_SUCCESS(ntStatus)) {
       VmbusData->VmbusVersion = mVmbusVersions[i];
 
-      VmbusData->UseLegacyEventFlags = (
-        ((VmbusData->VmbusVersion.Major == vmbusVersion2008.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008.Minor)) || 
-        ((VmbusData->VmbusVersion.Major == vmbusVersion2008R2.Major) && (VmbusData->VmbusVersion.Minor == vmbusVersion2008R2.Minor))
-      );
-      HvDbgPrint("Connected to VMBus version %u.%u", VmbusData->VmbusVersion.Major, VmbusData->VmbusVersion.Minor);
+      VmbusData->UseLegacyEventFlags = (VmbusData->VmbusVersion == VMBUS_VERSION_WS2008) || (VmbusData->VmbusVersion == VMBUS_VERSION_WS2008R2);
+      HvDbgPrint("Connected to VMBus version %u.%u", GET_VMBUS_VERSION_MAJOR(VmbusData->VmbusVersion), GET_VMBUS_VERSION_MINOR(VmbusData->VmbusVersion));
       break;
     }
 

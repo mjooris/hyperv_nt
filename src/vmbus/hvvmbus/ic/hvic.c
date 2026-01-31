@@ -46,11 +46,10 @@ HvpIcProcessNegotiateMessage(
   for (ULONG i = 0; i < ARRSIZE(mHvIcFrameworkVersions); i++) {
     for (ULONG j = 0; j < NegotiateMsg->FrameworkVersionCount; j++) {
       HvDbgPrint("Checking framework version %u.%u against %u.%u",
-        mHvIcFrameworkVersions[i].Major, mHvIcFrameworkVersions[i].Minor,
-        NegotiateMsg->Versions[j].Major, NegotiateMsg->Versions[j].Minor);
+        GET_VMBUS_VERSION_MAJOR(mHvIcFrameworkVersions[i]), GET_VMBUS_VERSION_MINOR(mHvIcFrameworkVersions[i]),
+        GET_VMBUS_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_VMBUS_VERSION_MINOR(NegotiateMsg->Versions[j]));
 
-      if ((mHvIcFrameworkVersions[i].Major == NegotiateMsg->Versions[j].Major) &&
-        (mHvIcFrameworkVersions[i].Minor == NegotiateMsg->Versions[j].Minor)) {
+      if (mHvIcFrameworkVersions[i] == NegotiateMsg->Versions[j]) {
         frameworkVersion = NegotiateMsg->Versions[j];
         foundFrameworkVersion = TRUE;
         break;
@@ -67,11 +66,10 @@ HvpIcProcessNegotiateMessage(
   for (ULONG i = 0; i < SupportedMessageVersionCount; i++) {
     for (ULONG j = NegotiateMsg->FrameworkVersionCount; j < negotiateVersionCount; j++) {
       HvDbgPrint("Checking message version %u.%u against %u.%u",
-        SupportedMessageVersions[i].Major, SupportedMessageVersions[i].Minor,
-        NegotiateMsg->Versions[j].Major, NegotiateMsg->Versions[j].Minor);
+        GET_VMBUS_VERSION_MAJOR(SupportedMessageVersions[i]), GET_VMBUS_VERSION_MINOR(SupportedMessageVersions[i]),
+        GET_VMBUS_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_VMBUS_VERSION_MINOR(NegotiateMsg->Versions[j]));
 
-      if ((SupportedMessageVersions[i].Major == NegotiateMsg->Versions[j].Major) &&
-        (SupportedMessageVersions[i].Minor == NegotiateMsg->Versions[j].Minor)) {
+      if (SupportedMessageVersions[i] == NegotiateMsg->Versions[j]) {
         *MessageVersion = NegotiateMsg->Versions[j];
         foundMessageVersion = TRUE;
         break;
@@ -91,8 +89,8 @@ HvpIcProcessNegotiateMessage(
   }
 
   HvDbgPrint("Found supported framework version %u.%u, message version %u.%u",
-    frameworkVersion.Major, frameworkVersion.Minor,
-    MessageVersion->Major, MessageVersion->Minor);
+    GET_VMBUS_VERSION_MAJOR(frameworkVersion), GET_VMBUS_VERSION_MINOR(frameworkVersion),
+    GET_VMBUS_VERSION_MAJOR(*MessageVersion), GET_VMBUS_VERSION_MINOR(*MessageVersion));
 
   NegotiateMsg->FrameworkVersionCount = 1;
   NegotiateMsg->MessageVersionCount   = 1;

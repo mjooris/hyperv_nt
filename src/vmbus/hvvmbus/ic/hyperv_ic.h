@@ -20,8 +20,8 @@
 //
 // IC framework versions.
 //
-#define HV_IC_VERSION_2008      { 1, 0 }
-#define HV_IC_VERSION_V3        { 3, 0 }
+#define HV_IC_VERSION_2008      MAKE_VMBUS_VERSION(1, 0)
+#define HV_IC_VERSION_V3        MAKE_VMBUS_VERSION(3, 0)
 
 //
 // IC message types.
@@ -87,8 +87,8 @@ typedef struct {
 //
 
 // Heartbeat versions.
-#define HV_HEARTBEAT_VERSION_V1   { 1, 0 }
-#define HV_HEARTBEAT_VERSION_V3   { 3, 0 }
+#define HV_HEARTBEAT_VERSION_V1   MAKE_VMBUS_VERSION(1, 0)
+#define HV_HEARTBEAT_VERSION_V3   MAKE_VMBUS_VERSION(3, 0)
 
 // Heartbeat sequence message.
 typedef struct {

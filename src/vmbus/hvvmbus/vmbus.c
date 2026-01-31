@@ -137,3 +137,21 @@ HvVmbusGetChannelInstance(
   *ChannelHandle = (HV_HANDLE) channelData;
   return STATUS_SUCCESS;
 }
+
+HYPERV_API
+NTSTATUS
+HvVmbusGetVersion(
+  IN  PDEVICE_OBJECT  VmbusDeviceObject,
+  OUT PVMBUS_VERSION  Version
+  )
+{
+  PHVVMBUS_DATA vmbusData;
+
+  vmbusData = HvpVmbusGetVmbusData(VmbusDeviceObject);
+  if (vmbusData == NULL) {
+    return STATUS_INVALID_DEVICE_REQUEST;
+  }
+
+  *Version = vmbusData->VmbusVersion;
+  return STATUS_SUCCESS;
+}
