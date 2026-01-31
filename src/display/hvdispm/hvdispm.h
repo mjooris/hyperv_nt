@@ -5,8 +5,8 @@
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#ifndef _HV_DISPLAY_
-#define _HV_DISPLAY_
+#ifndef _HV_DISPLAY_M_
+#define _HV_DISPLAY_M_
 
 #include <miniport.h>
 #include <ntddvdeo.h>
@@ -107,50 +107,58 @@ extern ULONG gHvDisplayModeCount;
 #define HvDispDbgPrint(level, fmt, ...)
 #endif
 
+//
+// Hyper-V driver interface functions.
+//
+
 VOID
-HvpDispChannelCallback(
+HvpDispMChannelCallback(
   IN HV_HANDLE        ChannelHandle,
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 VOID
-HvpDispRefreshTimerCallback(
+HvpDispMRefreshTimerCallback(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 BOOLEAN
-HvpDispSendVersion(
+HvpDispMSendVersion(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 BOOLEAN
-HvpDispSetGraphicsMemory(
+HvpDispMSetGraphicsMemory(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 BOOLEAN
-HvpDispSetScreenResolution(
+HvpDispMSetScreenResolution(
   IN PHV_DISPLAY_DATA HvDispData,
   IN ULONG            Index
   );
 
 BOOLEAN
-HvpDispSetCursorPosition(
+HvpDispMSetCursorPosition(
   IN PHV_DISPLAY_DATA         HvDispData,
   IN PVIDEO_POINTER_POSITION  PointerPosition,
   IN BOOLEAN                  ShowPointer
   );
 
 BOOLEAN
-HvpDispSetCursorShape(
+HvpDispMSetCursorShape(
   IN PHV_DISPLAY_DATA           HvDispData,
   IN PVIDEO_POINTER_ATTRIBUTES  PointerAttributes
   );
 
 BOOLEAN
-HvpDispUpdateImageData(
+HvpDispMUpdateImageData(
   IN PHV_DISPLAY_DATA HvDispData
   );
+
+//
+// Display mode functions.
+//
 
 ULONG
 HvpDispMGetModeMask(
@@ -159,10 +167,47 @@ HvpDispMGetModeMask(
   );
 
 VOID
-HvpDispFillModeInformation(
+HvpDispMFillModeInformation(
   IN PVIDEO_MODE_INFORMATION  ModeInfo,
   IN PHV_DISPLAY_MODE         DisplayMode,
   IN ULONG                    Index
+  );
+
+//
+// Miniport functions.
+//
+
+VP_STATUS
+HvDispMHwFindAdapter(
+  IN PVOID                    HwDeviceExtension,
+  IN PVOID                    HwContext,
+  IN PWSTR                    ArgumentString,
+  IN PVIDEO_PORT_CONFIG_INFO  ConfigInfo,
+  IN PUCHAR                   Again
+  );
+
+BOOLEAN
+HvDispMHwInitialize(
+  IN PVOID HwDeviceExtension
+  );
+
+BOOLEAN
+HvDispMHwStartIO(
+  IN PVOID                  HwDeviceExtension,
+  IN PVIDEO_REQUEST_PACKET  RequestPacket
+  );
+
+BOOLEAN
+HvDispMHwResetHw(
+  IN PVOID HwDeviceExtension,
+  IN ULONG Columns,
+  IN ULONG Rows
+  );
+
+ULONG
+DriverEntry(
+  IN PVOID Context1,
+  IN PVOID Context2
   );
 
 #endif

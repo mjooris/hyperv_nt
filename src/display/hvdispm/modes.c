@@ -61,7 +61,7 @@ HvpDispMGetModeMask(
 }
 
 VOID
-HvpDispFillModeInformation(
+HvpDispMFillModeInformation(
   IN PVIDEO_MODE_INFORMATION  ModeInfo,
   IN PHV_DISPLAY_MODE         DisplayMode,
   IN ULONG                    Index

@@ -23,11 +23,11 @@
 // Display protocol versions.
 //
 // Windows Server 2008 and 2008 R2.
-#define HV_DISP_VERSION_V3_0    { 3, 0 }
+#define HV_DISP_VERSION_V3_0    MAKE_VMBUS_VERSION(3, 0)
 // Windows 8 / Server 2012, 8.1 / 2012 R2, and 10 / 2016
-#define HV_DISP_VERSION_V3_2    { 3, 2 }
+#define HV_DISP_VERSION_V3_2    MAKE_VMBUS_VERSION(3, 2)
 // Windows 10 v1809 / Server 2019 and newer
-#define HV_DISP_VERSION_V3_5    { 3, 5 }
+#define HV_DISP_VERSION_V3_5    MAKE_VMBUS_VERSION(3, 5)
 
 #define HV_DISP_BITS_PER_BYTE   8
 

@@ -8,7 +8,7 @@
 #include "hvdispm.h"
 
 VOID
-HvpDispChannelCallback(
+HvpDispMChannelCallback(
   IN HV_HANDLE        ChannelHandle,
   IN PHV_DISPLAY_DATA HvDispData
   )
@@ -59,7 +59,8 @@ HvpDispChannelCallback(
     switch (message->Header.Type) {
       case HvDispMsgTypeVersionResponse:
         HvDispDbgPrint(1, "Host version: %u.%u, outputs: %u, accepted: %u",
-          message->VersionResponse.Version.Major, message->VersionResponse.Version.Minor,
+          GET_VMBUS_VERSION_MAJOR(message->VersionResponse.Version),
+          GET_VMBUS_VERSION_MINOR(message->VersionResponse.Version),
           message->VersionResponse.MaxDisplayOutputs, message->VersionResponse.Accepted);
 
         HvDispData->VersionAccepted = message->VersionResponse.Accepted != 0;
@@ -84,7 +85,7 @@ HvpDispChannelCallback(
 
         if (HvDispData->DisplayReady) {
           if (message->FeatureChange.ScreenResolutionRequested) {
-            HvpDispSetScreenResolution(HvDispData, 2);
+            HvpDispMSetScreenResolution(HvDispData, 2);
           }
         }
         break;
@@ -97,35 +98,60 @@ HvpDispChannelCallback(
 }
 
 VOID
-HvpDispRefreshTimerCallback(
+HvpDispMRefreshTimerCallback(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {
-  HvpDispUpdateImageData(HvDispData);
+  HvpDispMUpdateImageData(HvDispData);
   HvSetTimer(&HvDispData->RefreshTimer, HV_DISPLAY_REFRESH_MS);
 }
 
 BOOLEAN
-HvpDispSendVersion(
+HvpDispMSendVersion(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {
   HV_DISP_MSG_VERSION_REQUEST versionMsg;
+  VMBUS_VERSION               vmbusVersion;
   NTSTATUS                    ntStatus;
 
-  VMBUS_VERSION Version = HV_DISP_VERSION_V3_0;
+  //
+  // Get the current VMBus version.
+  //
+  ntStatus = HvVmbusGetVersion(HvDispData->VmbusDeviceObject, &vmbusVersion);
+  if (!NT_SUCCESS(ntStatus)) {
+    return FALSE;
+  }
 
   //
   // Create version request message.
   //
   versionMsg.Header.Type   = HvDispMsgTypeVersionRequest;
   versionMsg.Header.Length = sizeof (versionMsg) - sizeof (versionMsg.Header.Pipe);
-  versionMsg.Version       = Version;
+
+  if (vmbusVersion >= VMBUS_VERSION_WIN10_V5) {
+    versionMsg.Version = HV_DISP_VERSION_V3_5;
+  } else if (vmbusVersion >= VMBUS_VERSION_WIN8_WS2012) {
+    versionMsg.Version = HV_DISP_VERSION_V3_2; // TODO: Need to verify the versions.
+  } else {
+    versionMsg.Version = HV_DISP_VERSION_V3_0;
+
+    //
+    // Limit resolutions to only 16-bit.
+    //
+    for (ULONG i = 0; i < gHvDisplayModeCount; i++) {
+      if (gHvDisplayModes[i].BitsPerPixel != 16) {
+        gHvDisplayModeCount = (i + 1);
+        break;
+      }
+    }
+  }
 
   versionMsg.Header.Pipe.Type   = HvDispPipeMsgTypeData;
   versionMsg.Header.Pipe.Length = versionMsg.Header.Length;
 
-  HvDispDbgPrint(1, "Sending version: %u.%u", versionMsg.Version.Major, versionMsg.Version.Minor);
+  HvDispDbgPrint(1, "Sending display version: %u.%u", 
+    GET_VMBUS_VERSION_MAJOR(versionMsg.Version), GET_VMBUS_VERSION_MINOR(versionMsg.Version));
 
   //
   // Send version to Hyper-V.
@@ -140,7 +166,7 @@ HvpDispSendVersion(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to send version (0x%X)", ntStatus);
+    HvDispDbgPrint(0, "Failed to send display version (0x%X)", ntStatus);
     return FALSE;
   }
 
@@ -152,12 +178,12 @@ HvpDispSendVersion(
     return FALSE;
   }
 
-  HvDispDbgPrint(2, "Send version result: %u", HvDispData->VersionAccepted);
+  HvDispDbgPrint(1, "Send display version result: %u", HvDispData->VersionAccepted);
   return HvDispData->VersionAccepted;
 }
 
 BOOLEAN
-HvpDispSetGraphicsMemory(
+HvpDispMSetGraphicsMemory(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {
@@ -205,12 +231,12 @@ HvpDispSetGraphicsMemory(
     return FALSE;
   }
 
-  HvDispDbgPrint(2, "Send VRAM location result: %u", HvDispData->VramAccepted);
+  HvDispDbgPrint(1, "Send VRAM location result: %u", HvDispData->VramAccepted);
   return HvDispData->VramAccepted;
 }
 
 BOOLEAN
-HvpDispSetScreenResolution(
+HvpDispMSetScreenResolution(
   IN PHV_DISPLAY_DATA HvDispData,
   IN ULONG            Index
   )
@@ -260,7 +286,7 @@ HvpDispSetScreenResolution(
 }
 
 BOOLEAN
-HvpDispSetCursorPosition(
+HvpDispMSetCursorPosition(
   IN PHV_DISPLAY_DATA         HvDispData,
   IN PVIDEO_POINTER_POSITION  PointerPosition,
   IN BOOLEAN                  ShowPointer
@@ -300,7 +326,7 @@ HvpDispSetCursorPosition(
 }
 
 BOOLEAN
-HvpDispSetCursorShape(
+HvpDispMSetCursorShape(
   IN PHV_DISPLAY_DATA           HvDispData,
   IN PVIDEO_POINTER_ATTRIBUTES  PointerAttributes
   )
@@ -380,7 +406,7 @@ HvpDispSetCursorShape(
 }
 
 BOOLEAN
-HvpDispUpdateImageData(
+HvpDispMUpdateImageData(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {

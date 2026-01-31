@@ -10,7 +10,7 @@
 static HV_GUID mVmbusDisplayId = VMBUS_ID_DISPLAY;
 
 VP_STATUS
-HvDispHwFindAdapter(
+HvDispMHwFindAdapter(
   IN PVOID                    HwDeviceExtension,
   IN PVOID                    HwContext,
   IN PWSTR                    ArgumentString,
@@ -162,7 +162,7 @@ HvDispHwFindAdapter(
 }
 
 BOOLEAN
-HvDispHwInitialize(
+HvDispMHwInitialize(
   IN PVOID HwDeviceExtension
   )
 {
@@ -195,7 +195,7 @@ HvDispHwInitialize(
   HvInitializeEvent(&hvDispData->VersionEvent);
   HvInitializeEvent(&hvDispData->VramEvent);
 
-  HvInitializeTimer(&hvDispData->RefreshTimer, HvpDispRefreshTimerCallback, hvDispData);
+  HvInitializeTimer(&hvDispData->RefreshTimer, HvpDispMRefreshTimerCallback, hvDispData);
 
   //
   // Open the VMBus channel.
@@ -204,7 +204,7 @@ HvDispHwInitialize(
     hvDispData->ChannelHandle,
     HV_DISPLAY_RING_SIZE,
     HV_DISPLAY_RING_SIZE,
-    (PHVCHANNEL_CALLBACK) HvpDispChannelCallback,
+    (PHVCHANNEL_CALLBACK) HvpDispMChannelCallback,
     hvDispData
   );
   if (!NT_SUCCESS(ntStatus)) {
@@ -215,31 +215,27 @@ HvDispHwInitialize(
   //
   // Send version and VRAM location to Hyper-V.
   //
-  if (!HvpDispSendVersion(hvDispData)) {
+  if (!HvpDispMSendVersion(hvDispData)) {
     HvDispDbgPrint(0, "Failed to send version");
     return FALSE;
   }
 
-  if (!HvpDispSetGraphicsMemory(hvDispData)) {
+  if (!HvpDispMSetGraphicsMemory(hvDispData)) {
     HvDispDbgPrint(0, "Failed to send VRAM location");
     return FALSE;
   }
 
   hvDispData->DisplayReady = TRUE;
-
-
-  hvDispData->CurrentMode = 2;
+  hvDispData->CurrentMode = 0;
 
   HvSetTimer(&hvDispData->RefreshTimer, HV_DISPLAY_REFRESH_MS);
-
-
 
   HvDispDbgPrint(2, "Done");
   return TRUE;
 }
 
 BOOLEAN
-HvDispHwStartIO(
+HvDispMHwStartIO(
   IN PVOID                  HwDeviceExtension,
   IN PVIDEO_REQUEST_PACKET  RequestPacket
   )
@@ -277,7 +273,7 @@ HvDispHwStartIO(
 
         modeInfo = (PVIDEO_MODE_INFORMATION) RequestPacket->OutputBuffer;
         for (ULONG i = 0; i < gHvDisplayModeCount; i++) {
-          HvpDispFillModeInformation(&modeInfo[i], &gHvDisplayModes[i], i);
+          HvpDispMFillModeInformation(&modeInfo[i], &gHvDisplayModes[i], i);
         }
       }
       break;
@@ -309,7 +305,7 @@ HvDispHwStartIO(
         RequestPacket->StatusBlock->Information = sizeof (*modeInfo);
 
         modeInfo = (PVIDEO_MODE_INFORMATION) RequestPacket->OutputBuffer;
-        HvpDispFillModeInformation(modeInfo, &gHvDisplayModes[hvDispData->CurrentMode], hvDispData->CurrentMode);
+        HvpDispMFillModeInformation(modeInfo, &gHvDisplayModes[hvDispData->CurrentMode], hvDispData->CurrentMode);
       }
       break;
 
@@ -327,7 +323,7 @@ HvDispHwStartIO(
           vpStatus = ERROR_INVALID_PARAMETER;
         } else {
           hvDispData->CurrentMode = videoMode->RequestedMode;
-          HvpDispSetScreenResolution(hvDispData, hvDispData->CurrentMode);
+          HvpDispMSetScreenResolution(hvDispData, hvDispData->CurrentMode);
         }
       }
       break;
@@ -341,7 +337,7 @@ HvDispHwStartIO(
       // Enable hardware mouse cursor.
       //
       HvDispDbgPrint(1, "Enable pointer");
-      vpStatus = HvpDispSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, TRUE) ?
+      vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, TRUE) ?
         NO_ERROR : ERROR_INVALID_PARAMETER;
       break;
 
@@ -350,7 +346,7 @@ HvDispHwStartIO(
       // Disable hardware mouse cursor.
       //
       HvDispDbgPrint(1, "Disable pointer");
-      vpStatus = HvpDispSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, FALSE) ?
+      vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, FALSE) ?
         NO_ERROR : ERROR_INVALID_PARAMETER;
       break;
 
@@ -366,11 +362,11 @@ HvDispHwStartIO(
           pointerAttr->Flags, pointerAttr->Width, pointerAttr->Height, pointerAttr->WidthInBytes,
           pointerAttr->Enable, pointerAttr->Column, pointerAttr->Row);
 
-        vpStatus = HvpDispSetCursorShape(hvDispData, pointerAttr) ? NO_ERROR : ERROR_INVALID_PARAMETER;
+        vpStatus = HvpDispMSetCursorShape(hvDispData, pointerAttr) ? NO_ERROR : ERROR_INVALID_PARAMETER;
         if (vpStatus == NO_ERROR) {
           hvDispData->LastPointerPos.Column = pointerAttr->Column;
           hvDispData->LastPointerPos.Row    = pointerAttr->Row;
-          vpStatus = HvpDispSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, pointerAttr->Enable != 0) ?
+          vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, pointerAttr->Enable != 0) ?
             NO_ERROR : ERROR_INVALID_PARAMETER;
         }
       }
@@ -389,7 +385,7 @@ HvDispHwStartIO(
         hvDispData->LastPointerPos.Column = pointerPos->Column;
         hvDispData->LastPointerPos.Row    = pointerPos->Row;
 
-        vpStatus = HvpDispSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, TRUE) ?
+        vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, TRUE) ?
           NO_ERROR : ERROR_INVALID_PARAMETER;
       }
       break;
@@ -492,7 +488,7 @@ HvDispHwStartIO(
 }
 
 BOOLEAN
-HvDispHwResetHw(
+HvDispMHwResetHw(
   IN PVOID HwDeviceExtension,
   IN ULONG Columns,
   IN ULONG Rows
@@ -528,11 +524,11 @@ DriverEntry(
   VideoPortZeroMemory(&hwInitData, sizeof (hwInitData));
   hwInitData.HwInitDataSize = sizeof (hwInitData);
 
-  hwInitData.HwFindAdapter  = HvDispHwFindAdapter;
-  hwInitData.HwInitialize   = HvDispHwInitialize;
+  hwInitData.HwFindAdapter  = HvDispMHwFindAdapter;
+  hwInitData.HwInitialize   = HvDispMHwInitialize;
   hwInitData.HwInterrupt    = NULL;
-  hwInitData.HwStartIO      = HvDispHwStartIO;
-  hwInitData.HwResetHw      = HvDispHwResetHw;
+  hwInitData.HwStartIO      = HvDispMHwStartIO;
+  hwInitData.HwResetHw      = HvDispMHwResetHw;
   hwInitData.HwTimer        = NULL;
 
   hwInitData.AdapterInterfaceType  = PCIBus;
