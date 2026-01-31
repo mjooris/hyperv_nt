@@ -11,6 +11,8 @@
 //
 // VMBus device type IDs.
 //
+// Display (da0a7802-e377-4aac-8e77-0558eb1073f8)
+#define VMBUS_ID_DISPLAY          { 0xDA0A7802, 0xE377, 0x4AAC, { 0x8E, 0x77, 0x05, 0x58, 0xEB, 0x10, 0x73, 0xF8 } }
 // Heartbeat (57164f39-9115-4e78-ab55-382f3bd5422d)
 #define VMBUS_ID_ICHEARTBEAT      { 0x57164F39, 0x9115, 0x4E78, { 0xAB, 0x55, 0x38, 0x2F, 0x3b, 0xD5, 0x42, 0x2D } }
 // Guest shutdown (0e0b6031-5213-4934-818b-38d90ced39db)

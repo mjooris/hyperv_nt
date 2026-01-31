@@ -20,5 +20,6 @@ include_directories(${CMAKE_SOURCE_DIR}/src/include)
 # Drivers.
 #
 add_subdirectory(src/vmbus)
+add_subdirectory(src/display)
 add_subdirectory(src/mouse)
 add_subdirectory(src/network)

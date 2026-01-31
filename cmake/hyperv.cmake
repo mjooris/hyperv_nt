@@ -47,6 +47,22 @@ set(HYPERV_SYS_LINK_FLAGS
 )
 
 #
+# Display driver linker flags.
+#
+set(HYPERV_DISPLAY_DRIVER_LINK_FLAGS
+  "/MANIFEST:NO"            # No SxS manifest for drivers
+  "/OPT:ICF"                # Optimize COMDAT
+  "/OPT:REF"                # Optimize away unreferenced functions
+  "/INCREMENTAL:NO"         # No incremental linking
+  "/SUBSYSTEM:NATIVE,5.01"  # Link as native binary
+  "/NODEFAULTLIB"           # Don't link in the default CRT libraries
+  "/ENTRY:DrvEnableDriver"  # DrvEnableDriver is the entry point for graphics drivers.
+  "/DYNAMICBASE:NO"         # No dynamic base.
+  "/NXCOMPAT:NO"            # No NX compatibility.
+  "/BASE:0x62200000"        # Default base address
+)
+
+#
 # DLL linker flags.
 #
 set(HYPERV_DLL_LINK_FLAGS
@@ -85,6 +101,28 @@ function(hyperv_add_driver _target)
   target_link_directories(${_target} PRIVATE "${HYPERV_DDK_LIB}")
   target_link_libraries(${_target} NTOSKRNL HAL)
   target_link_options(${_target} PRIVATE "${HYPERV_SYS_LINK_FLAGS}")
+endfunction()
+
+#
+# Display driver target (kernel mode for NT4).
+#
+function(hyperv_add_nt4_display_driver _target)
+  cmake_parse_arguments(HYPERV "" "" "" ${ARGN})
+
+  add_library(${_target} SHARED ${HYPERV_UNPARSED_ARGUMENTS})
+
+  target_include_directories(${_target} SYSTEM PRIVATE "${HYPERV_DDK_INC}")
+  target_include_directories(${_target} SYSTEM PRIVATE "${HYPERV_NT4_SDK_INC}")
+
+  target_compile_options(${_target} PRIVATE "${HYPERV_COMPILE_FLAGS}")
+
+  set_target_properties(${_target} PROPERTIES COMPILE_DEFINITIONS
+    "${HYPERV_COMPILE_DEFINITIONS};$<$<CONFIG:Debug>:${HYPERV_COMPILE_DEFINITIONS_DEBUG}>;_WIN32_WINNT=${HYPERV_WINVER}"
+  )
+
+  target_link_directories(${_target} PRIVATE "${HYPERV_DDK_LIB}")
+  target_link_libraries(${_target} WIN32K)
+  target_link_options(${_target} PRIVATE "${HYPERV_DISPLAY_DRIVER_LINK_FLAGS}")
 endfunction()
 
 #

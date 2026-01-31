@@ -1,0 +1,19 @@
+//
+// hvdispm.rc
+// Hyper-V display miniport driver for Windows NT
+//
+// Copyright © 2026 John Davis. All rights reserved.
+//
+
+#include <windows.h>
+#include <ntverp.h>
+
+#include "hvversion.h"
+
+#define	VER_FILETYPE	              VFT_DRV
+#define VER_FILESUBTYPE             VFT2_DRV_SYSTEM
+#define VER_FILEDESCRIPTION_STR     "Hyper-V Display Miniport Driver"
+#define VER_INTERNALNAME_STR        "hvdisp.sys"
+#define VER_ORIGINALFILENAME_STR    "hvdisp.sys"
+
+#include "common.ver"
