@@ -61,11 +61,17 @@ HvpVmbusChannelOfferDpc(
   channelData->ChannelType            = ChannelOfferMsg->ChannelType;
   channelData->InstanceId             = ChannelOfferMsg->InstanceId;
   channelData->Flags                  = ChannelOfferMsg->Flags;
-  channelData->HasDedicatedInterrupt  = ChannelOfferMsg->DedicatedInterrupt != 0; // TODO: Handle Server 2008, doesn't use this.
-  channelData->ConnectionSignalId     = ChannelOfferMsg->ConnectionId; // TODO: Handle Server 2008, doesn't use this.
   channelData->IsOpen                 = FALSE;
   channelData->Callback               = NULL;
   channelData->CallbackContext        = NULL;
+
+  if (VmbusData->VmbusVersion > VMBUS_VERSION_WS2008) {
+    channelData->HasDedicatedInterrupt  = ChannelOfferMsg->DedicatedInterrupt != 0;
+    channelData->ConnectionSignalId     = ChannelOfferMsg->ConnectionId;
+  } else {
+    channelData->HasDedicatedInterrupt  = FALSE;
+    channelData->ConnectionSignalId     = 2;
+  }
 
   InitializeListHead(&channelData->GpadlList);
 
