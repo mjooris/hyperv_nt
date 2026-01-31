@@ -24,18 +24,30 @@
 #define HV_DISPLAY_CHIP_TYPE      L"Hyper-V Display Adapter"
 #define HV_DISPLAY_DAC_TYPE       L"None"
 
-#define HV_DISPLAY_RING_SIZE      (64 * HV_PAGE_SIZE)
-#define HV_DISPLAY_BUFFER_SIZE    (4 * HV_PAGE_SIZE)
+#define HV_DISPLAY_RING_SIZE      (16 * HV_PAGE_SIZE)
+#define HV_DISPLAY_BUFFER_SIZE    HV_PAGE_SIZE
 #define HV_DISPLAY_TRANS_ID       0x46495348
 #define HV_DISPLAY_TIMEOUT        10000
 #define HV_DISPLAY_REFRESH_MS     16
 
 //
+// Color channel.
+//
+typedef enum {
+  HvColorRed,
+  HvColorGreen,
+  HvColorBlue
+} HV_COLOR_CHANNEL;
+
+//
 // Display mode.
 //
 typedef struct {
+  // Display width in pixels.
   ULONG Width;
+  // Display height in pixels.
   ULONG Height;
+  // Bits per pixel.
   UCHAR BitsPerPixel;
 } HV_DISPLAY_MODE, *PHV_DISPLAY_MODE;
 
@@ -138,6 +150,12 @@ HvpDispSetCursorShape(
 BOOLEAN
 HvpDispUpdateImageData(
   IN PHV_DISPLAY_DATA HvDispData
+  );
+
+ULONG
+HvpDispMGetModeMask(
+  IN UCHAR            BitsPerPixel,
+  IN HV_COLOR_CHANNEL Channel
   );
 
 VOID

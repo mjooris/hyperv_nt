@@ -9,14 +9,6 @@
 
 static HV_GUID mVmbusDisplayId = VMBUS_ID_DISPLAY;
 
-HV_DISPLAY_MODE gHvDisplayModes[] = {
-  { 640, 480, 32 },
-  { 800, 600, 32 },
-  { 1024, 768, 32 }
-};
-
-ULONG gHvDisplayModeCount = ARRSIZE(gHvDisplayModes);
-
 VP_STATUS
 HvDispHwFindAdapter(
   IN PVOID                    HwDeviceExtension,

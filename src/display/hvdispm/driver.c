@@ -55,7 +55,7 @@ HvpDispChannelCallback(
       continue;
     }
 
-    HvDispDbgPrint(2, "Received new message type: %u, length: 0x%X", message->Header.Type, message->Header.Length);
+    HvDispDbgPrint(1, "Received new message type: %u, length: 0x%X", message->Header.Type, message->Header.Length);
     switch (message->Header.Type) {
       case HvDispMsgTypeVersionResponse:
         HvDispDbgPrint(1, "Host version: %u.%u, outputs: %u, accepted: %u",
@@ -113,7 +113,7 @@ HvpDispSendVersion(
   HV_DISP_MSG_VERSION_REQUEST versionMsg;
   NTSTATUS                    ntStatus;
 
-  VMBUS_VERSION Version = HV_DISP_VERSION_V3_5;
+  VMBUS_VERSION Version = HV_DISP_VERSION_V3_0;
 
   //
   // Create version request message.
@@ -417,50 +417,4 @@ HvpDispUpdateImageData(
     HvDispDbgPrint(1, "Failed to update image data (0x%X)", ntStatus);
   }
   return NT_SUCCESS(ntStatus);
-}
-
-VOID
-HvpDispFillModeInformation(
-  IN PVIDEO_MODE_INFORMATION  ModeInfo,
-  IN PHV_DISPLAY_MODE         DisplayMode,
-  IN ULONG                    Index
-  )
-{
-  //
-  // Fill out the mode information.
-  //
-
-  // Basic mode info.
-
-  ModeInfo->Length          = sizeof (*ModeInfo);
-  ModeInfo->ModeIndex       = Index;
-  ModeInfo->VisScreenWidth  = DisplayMode->Width;
-  ModeInfo->VisScreenHeight = DisplayMode->Height;
-
-  ModeInfo->ScreenStride =  DisplayMode->Width * 4;
-
-  ModeInfo->NumberOfPlanes  = 1;
-  ModeInfo->BitsPerPlane    = DisplayMode->BitsPerPixel;
-  // Lock to 60hz, refresh rate is irrelevant.
-  ModeInfo->Frequency       = 60;
-
-  ModeInfo->XMillimeter     = 320;
-  ModeInfo->YMillimeter     = ModeInfo->XMillimeter * DisplayMode->Height / DisplayMode->Width;
-
-  ModeInfo->NumberRedBits   = 8;
-  ModeInfo->NumberGreenBits = 8;
-  ModeInfo->NumberBlueBits  = 8;
-
-  ModeInfo->RedMask         = 0x00FF0000;
-  ModeInfo->GreenMask       = 0x0000FF00;
-  ModeInfo->BlueMask        = 0x000000FF;
-
-  ModeInfo->AttributeFlags  = VIDEO_MODE_GRAPHICS | VIDEO_MODE_COLOR;
-  if (DisplayMode->BitsPerPixel <= 8) {
-    ModeInfo->AttributeFlags |= VIDEO_MODE_PALETTE_DRIVEN | VIDEO_MODE_MANAGED_PALETTE;
-  }
-
-  ModeInfo->VideoMemoryBitmapWidth       = 0;
-  ModeInfo->VideoMemoryBitmapHeight      = 0;
-  ModeInfo->DriverSpecificAttributeFlags = 0;
 }

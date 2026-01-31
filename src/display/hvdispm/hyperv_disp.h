@@ -143,6 +143,8 @@ typedef struct {
   // Offset into graphics memory.
   ULONG MemoryOffset;
   // Display depth in bits.
+  // Server 2008/2008 R2 support 16-bit only
+  // Server 2012 and newer support 16-bit and 32-bit only.
   UCHAR BitsPerPixel;
   // Display width in pixels.
   ULONG Width;

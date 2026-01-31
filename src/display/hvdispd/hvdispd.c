@@ -94,19 +94,14 @@ DrvEnablePDEV(
     HvDispDrvDbgPrint(0, "Failed to initialize pointer data");
   }
 
-  devInfo.hpalDefault = EngCreatePalette(
-    PAL_BITFIELDS,
-    0,
-    NULL,
-    hvDispPdev->CurrentRedMask,
-    hvDispPdev->CurrentGreenMask,
-    hvDispPdev->CurrentBlueMask
-  );
-  if (devInfo.hpalDefault == NULL) {
-    HvDispDrvDbgPrint(0, "Failed to initialize pal data");
+  //
+  // Initialize the palette data.
+  //
+  if (!HvpDispDInitPalette(hvDispPdev, &devInfo)) {
+    HvDispDrvDbgPrint(0, "Failed to initialize palette data");
+    EngFreeMem(hvDispPdev);
     return NULL;
   }
-
 
   //
   // Copy the device and GDI info to caller buffers.
@@ -135,6 +130,7 @@ DrvDisablePDEV(
   )
 {
   HvDispDrvDbgPrint(1, "Disable PDEV (hpdev: 0x%X)", dhpdev);
+  HvpDispDFreePalette((PHV_DISP_PDEV) dhpdev);
   EngFreeMem(dhpdev);
 }
 
@@ -162,18 +158,12 @@ DrvEnableSurface(
   size.cx = hvDispPdev->CurrentWidth;
   size.cy = hvDispPdev->CurrentHeight;
 
-  if (hvDispPdev->CurrentBitsPerPixel == 8) {
-    bitmapType = BMF_8BPP;
-    hooks      = HOOKS_BMF8BPP;
-  } else if (hvDispPdev->CurrentBitsPerPixel == 16) {
-    bitmapType = BMF_16BPP;
-    hooks      = HOOKS_BMF16BPP;
-  } else if (hvDispPdev->CurrentBitsPerPixel == 24) {
-    bitmapType = BMF_24BPP;
-    hooks      = HOOKS_BMF24BPP;
-  } else {
+  if (hvDispPdev->CurrentBitsPerPixel == 32) {
     bitmapType = BMF_32BPP;
     hooks      = HOOKS_BMF32BPP;
+  } else {
+    bitmapType = BMF_16BPP;
+    hooks      = HOOKS_BMF16BPP;
   }
 
   //

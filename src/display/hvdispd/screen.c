@@ -84,15 +84,13 @@ HvpDispDrvGetAvailableModes(
 
   //
   // Check and remove any invalid graphics modes. Length will be set to zero for future checking by this driver.
-  // Only support one plane graphics modes of 8bpp, 16bpp, 24bpp, or 32bpp.
+  // Only support one plane graphics modes of 8bpp, 16bpp, or 32bpp.
   //
   modePtr = *ModeInfo;
   for (ULONG i = 0; i < modes.NumModes; i++) {
     if ((modePtr->NumberOfPlanes != 1) ||
       ((modePtr->AttributeFlags & VIDEO_MODE_GRAPHICS) == 0) ||
-      ((modePtr->BitsPerPlane != 8) &&
-      (modePtr->BitsPerPlane != 16) &&
-      (modePtr->BitsPerPlane != 24) &&
+      ((modePtr->BitsPerPlane != 16) &&
       (modePtr->BitsPerPlane != 32))) {
       modePtr->Length = 0;
     }
@@ -359,25 +357,15 @@ HvpDispDrvInit(
 
   *DevInfo = mHvDispDrvDevInfo;
 
-  if (HvDispPdev->CurrentBitsPerPixel == 8) {
+  GdiInfo->ulNumColors = (ULONG) (-1);
+  GdiInfo->ulNumPalReg = 0;
 
+  if (HvDispPdev->CurrentBitsPerPixel == 32) {
+    GdiInfo->ulHTOutputFormat = HT_FORMAT_32BPP;
+    DevInfo->iDitherFormat    = BMF_32BPP;
   } else {
-    GdiInfo->ulNumColors = (ULONG) (-1);
-    GdiInfo->ulNumPalReg = 0;
-
-    if (HvDispPdev->CurrentBitsPerPixel == 16) {
-      GdiInfo->ulHTOutputFormat = HT_FORMAT_16BPP;
-      DevInfo->iDitherFormat    = BMF_16BPP;
-    }
-    else if (HvDispPdev->CurrentBitsPerPixel == 24) {
-      GdiInfo->ulHTOutputFormat = HT_FORMAT_24BPP;
-      DevInfo->iDitherFormat    = BMF_24BPP;
-    }
-    else
-    {
-      GdiInfo->ulHTOutputFormat = HT_FORMAT_32BPP;
-      DevInfo->iDitherFormat    = BMF_32BPP;
-    }
+    GdiInfo->ulHTOutputFormat = HT_FORMAT_16BPP;
+    DevInfo->iDitherFormat    = BMF_16BPP;
   }
 
   EngFreeMem(modeInfo);

@@ -25,9 +25,7 @@
 
 #define DRIVER_EXTRA_SIZE 0
 
-#define HOOKS_BMF8BPP  0
 #define HOOKS_BMF16BPP 0
-#define HOOKS_BMF24BPP 0
 #define HOOKS_BMF32BPP 0
 
 //
@@ -52,9 +50,8 @@ typedef struct {
   PVOID       FramebufferBase;
   ULONG       FramebufferLength;
 
-  //
-  // Pointer.
-  //
+  // Handle to current palette.
+  HPALETTE    PaletteHandle;
 
   // Pointer capabilites from miniport.
   VIDEO_POINTER_CAPABILITIES  PointerCaps;
@@ -86,6 +83,21 @@ HvpDispDrvDbgPrint(
 #else
 #define HvDispDrvDbgPrint(level, fmt, ...)
 #endif
+
+//
+// Palette functions.
+//
+
+BOOL
+HvpDispDInitPalette(
+  IN PHV_DISP_PDEV  HvDispPdev,
+  IN PDEVINFO       DevInfo
+  );
+
+VOID
+HvpDispDFreePalette(
+  IN PHV_DISP_PDEV  HvDispPdev
+  );
 
 //
 // Pointer functions.
