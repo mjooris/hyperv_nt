@@ -20,9 +20,9 @@ jobs:
       - name: CI bootstrap DDK
         uses: actions/checkout@v6
         with:
-          repository: Goldfish64/ntddk-ci
+          repository: Goldfish64/nt-sdk-ddk-ci
           ssh-key: ${{ secrets.NTDDK_REPO_CI }}
-          path: ddk
+          path: sdk-ddk
           fetch-depth: 1
       
       - name: Build drivers

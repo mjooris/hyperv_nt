@@ -4,7 +4,8 @@
             "name": "NT4",
             "includePath": [
                 "${workspaceFolder}/src/include",
-                "${workspaceFolder}/ddk/nt4_ddk/inc"
+                "${workspaceFolder}/sdk-ddk/nt4_ddk/inc",
+                "${workspaceFolder}/sdk-ddk/nt4_sdk/inc"
             ],
             "defines": [
                 "DBG",

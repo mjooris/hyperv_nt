@@ -5,8 +5,9 @@
 #
 
 set(HYPERV_WINVER "0x0350" CACHE STRING "Default WINVER NT 3.50 for Hyper-V targets")
-set(HYPERV_DDK_INC "${CMAKE_SOURCE_DIR}/ddk/nt4_ddk/inc" CACHE STRING "")
-set(HYPERV_DDK_LIB "${CMAKE_SOURCE_DIR}/ddk/nt4_ddk/lib_i386" CACHE STRING "")
+set(HYPERV_DDK_INC "${CMAKE_SOURCE_DIR}/sdk-ddk/nt4_ddk/inc" CACHE STRING "")
+set(HYPERV_DDK_LIB "${CMAKE_SOURCE_DIR}/sdk-ddk/nt4_ddk/lib_i386" CACHE STRING "")
+set(HYPERV_NT4_SDK_INC "${CMAKE_SOURCE_DIR}/sdk-ddk/nt4_sdk/inc" CACHE STRING "")
 
 set(HYPERV_ADDITIONAL_FLAGS_FILE "${CMAKE_CURRENT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/rtcflags.h")
 file(WRITE ${HYPERV_ADDITIONAL_FLAGS_FILE} "#pragma runtime_checks(\"suc\", off)")
@@ -93,6 +94,8 @@ function(hyperv_add_library _target)
   cmake_parse_arguments(HYPERV "" "" "" ${ARGN})
 
   add_library(${_target} SHARED ${HYPERV_UNPARSED_ARGUMENTS})
+
+  target_include_directories(${_target} SYSTEM PRIVATE "${HYPERV_NT4_SDK_INC}")
 
   target_compile_options(${_target} PRIVATE "${HYPERV_COMPILE_FLAGS}")
   target_link_options(${_target} PRIVATE "${HYPERV_DLL_LINK_FLAGS}")
