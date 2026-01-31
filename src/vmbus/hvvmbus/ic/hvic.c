@@ -44,7 +44,7 @@ HvpIcProcessNegotiateMessage(
   // Match the highest supported framework version.
   foundFrameworkVersion = FALSE;
   for (ULONG i = 0; i < ARRSIZE(mHvIcFrameworkVersions); i++) {
-    for (ULONG j = 0; i < NegotiateMsg->FrameworkVersionCount; i++) {
+    for (ULONG j = 0; j < NegotiateMsg->FrameworkVersionCount; j++) {
       HvDbgPrint("Checking framework version %u.%u against %u.%u",
         mHvIcFrameworkVersions[i].Major, mHvIcFrameworkVersions[i].Minor,
         NegotiateMsg->Versions[j].Major, NegotiateMsg->Versions[j].Minor);
@@ -65,7 +65,7 @@ HvpIcProcessNegotiateMessage(
   // Match the highest supported message version.
   foundMessageVersion = FALSE;
   for (ULONG i = 0; i < SupportedMessageVersionCount; i++) {
-    for (ULONG j = NegotiateMsg->FrameworkVersionCount; i < negotiateVersionCount; i++) {
+    for (ULONG j = NegotiateMsg->FrameworkVersionCount; j < negotiateVersionCount; j++) {
       HvDbgPrint("Checking message version %u.%u against %u.%u",
         SupportedMessageVersions[i].Major, SupportedMessageVersions[i].Minor,
         NegotiateMsg->Versions[j].Major, NegotiateMsg->Versions[j].Minor);
