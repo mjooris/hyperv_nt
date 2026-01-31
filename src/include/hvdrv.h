@@ -51,6 +51,18 @@ typedef struct {
   KEVENT Event;	
 } HV_EVENT, *PHV_EVENT;
 
+typedef VOID (*PHV_TIMER_ROUTINE) (PVOID Context);
+
+//
+// Hyper-V timer wrapper.
+//
+typedef struct {
+  KTIMER            Timer;
+  KDPC              Dpc;
+  PHV_TIMER_ROUTINE Callback;
+  PVOID             Context;
+} HV_TIMER, *PHV_TIMER;
+
 //
 // Hyper-V util functions.
 //
@@ -126,6 +138,38 @@ BOOLEAN
 HvWaitEvent(
   IN PHV_EVENT  Event,
   IN ULONG      MsToWait
+  );
+
+/// @brief Sets up a timer object.
+/// @param Timer A pointer to the timer object.
+/// @param Callback A pointer to the callback function to invoke when the timer expires.
+/// @param Context A pointer to optional context data to pass to the callback function.
+HYPERV_API
+VOID
+HvInitializeTimer(
+  IN PHV_TIMER          Timer,
+  IN PHV_TIMER_ROUTINE  Callback,
+  IN PVOID              Context
+  );
+
+/// @brief Sets the interval at which the timer object should set the Signaled state to.
+/// @param Timer A pointer to the timer object.
+/// @param MsToWait The number of milliseconds until the timer object sets the Signaled state.
+/// @return TRUE if the timer was already in the Signaled state; otherwise FALSE.
+HYPERV_API
+BOOLEAN
+HvSetTimer(
+  IN PHV_TIMER  Timer,
+  IN ULONG      MsToWait
+  );
+
+/// @brief Cancels the timer object before the timer interval, if any, expires.
+/// @param Timer A pointer to the timer object.
+/// @return TRUE if the timer object was in the system timer queue; otherwise FALSE.
+HYPERV_API
+BOOLEAN
+HvCancelTimer(
+  IN PHV_TIMER  Timer
   );
 
 HYPERV_API

@@ -8,6 +8,19 @@
 #include "hvvmbus.h"
 #include "cpuid.h"
 
+VOID
+HvpTimerDpc(
+  IN PKDPC      Dpc,
+  IN PHV_TIMER  Timer,
+  IN PVOID      SystemArgument1,
+  IN PVOID      SystemArgument2
+  )
+{
+  if (Timer->Callback != NULL) {
+    Timer->Callback(Timer->Context);
+  }
+}
+
 /// @brief Checks the current platform for Hyper-V presence.
 /// @return STATUS_SUCCESS if the current platform is Hyper-V.
 HYPERV_API
@@ -176,6 +189,42 @@ HvWaitEvent(
   );
 
   return (ntStatus == STATUS_SUCCESS);
+}
+
+HYPERV_API
+VOID
+HvInitializeTimer(
+  IN PHV_TIMER          Timer,
+  IN PHV_TIMER_ROUTINE  Callback,
+  IN PVOID              Context
+  )
+{
+  Timer->Callback = Callback;
+  Timer->Context  = Context;
+  KeInitializeDpc(&Timer->Dpc, HvpTimerDpc, Timer);
+  KeInitializeTimer(&Timer->Timer);
+}
+
+HYPERV_API
+BOOLEAN
+HvSetTimer(
+  IN PHV_TIMER  Timer,
+  IN ULONG      MsToWait
+  )
+{
+  LARGE_INTEGER dueTime;
+
+  dueTime.QuadPart = -(MsToWait * 10000LL);
+  return KeSetTimer(&Timer->Timer, dueTime, &Timer->Dpc);
+}
+
+HYPERV_API
+BOOLEAN
+HvCancelTimer(
+  IN PHV_TIMER  Timer
+  )
+{
+  return KeCancelTimer(&Timer->Timer);
 }
 
 HYPERV_API
