@@ -8,7 +8,7 @@
 #ifndef _HV_DEV_
 #define _HV_DEV_
 
-#include "hyperv.h"
+#include "hvdef.h"
 
 #define HV_VMBUS_FILE_DEVICE_NAME   "\\\\.\\hvvmbus"
 #define FILE_DEVICE_HVVMBUS         0x00009F64

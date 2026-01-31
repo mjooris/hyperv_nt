@@ -56,7 +56,7 @@ HvpHeartbeatChannelCallback(
         ntStatus = HvpIcProcessNegotiateMessage(
           &heartbeatMsg->Negotiate,
           mHvIcHeartbeatVersions,
-          ARRAYSIZE (mHvIcHeartbeatVersions),
+          ARRSIZE(mHvIcHeartbeatVersions),
           &HeartbeatData->MessageVersion
         );
         if (!NT_SUCCESS(ntStatus)) {

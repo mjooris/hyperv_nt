@@ -321,7 +321,7 @@ HvpVmbusConnect(
   VMBUS_VERSION  vmbusVersion2008R2 = VMBUS_VERSION_WS2008R2;
   NTSTATUS       ntStatus;
 
-  for (int i = 0; i < ARRAYSIZE(mVmbusVersions); i++) {
+  for (int i = 0; i < ARRSIZE(mVmbusVersions); i++) {
     HvDbgPrint("Attempting connection with VMBus version %u.%u", mVmbusVersions[i].Major, mVmbusVersions[i].Minor);
     ntStatus = HvpVmbusNegotiateConnection(VmbusData, mVmbusVersions[i]);
     if (NT_SUCCESS(ntStatus)) {

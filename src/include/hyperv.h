@@ -8,20 +8,9 @@
 #ifndef _HV_HYPERV_
 #define _HV_HYPERV_
 
-#pragma pack(push, 1)
+#include "hvdef.h"
 
-//
-// GUID structure (16 bytes).
-//
-typedef union {
-  struct {
-    ULONG   Data1;
-    USHORT  Data2;
-    USHORT  Data3;
-    UCHAR   Data4[8];
-  };
-  UCHAR Bytes[16];
-} HV_GUID, *PHV_GUID;
+#pragma pack(push, 1)
 
 //
 // Hypercall MSRs.

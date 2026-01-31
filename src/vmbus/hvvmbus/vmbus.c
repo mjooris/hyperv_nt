@@ -66,7 +66,7 @@ HvVmbusGetNextChannel(
   //
   channelData = NULL;
   KeAcquireSpinLock(&vmbusData->ChannelMapLock, &irql);
-  for (ULONG i = *ChannelId; i < ARRAYSIZE(vmbusData->ChannelMap); i++) {
+  for (ULONG i = *ChannelId; i < ARRSIZE(vmbusData->ChannelMap); i++) {
     if ((vmbusData->ChannelMap[i] != NULL) &&
       (RtlCompareMemory(&vmbusData->ChannelMap[i]->ChannelType, ChannelType, sizeof (*ChannelType)) == sizeof (*ChannelType))) {
       channelData = vmbusData->ChannelMap[i];
@@ -119,7 +119,7 @@ HvVmbusGetChannelInstance(
   //
   channelData = NULL;
   KeAcquireSpinLock(&vmbusData->ChannelMapLock, &irql);
-  for (ULONG i = 0; i < ARRAYSIZE(vmbusData->ChannelMap); i++) {
+  for (ULONG i = 0; i < ARRSIZE(vmbusData->ChannelMap); i++) {
     if ((vmbusData->ChannelMap[i] != NULL) &&
       (RtlCompareMemory(&vmbusData->ChannelMap[i]->ChannelType, ChannelType, sizeof (*ChannelType)) == sizeof (*ChannelType)) &&
       (RtlCompareMemory(&vmbusData->ChannelMap[i]->InstanceId, ChannelInstanceId, sizeof (*ChannelInstanceId)) == sizeof (*ChannelInstanceId))) {

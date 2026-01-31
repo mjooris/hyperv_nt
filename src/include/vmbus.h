@@ -385,7 +385,7 @@ typedef struct {
   } Features;
 
   // Padding to ensure data buffer is page-aligned.
-  UCHAR Reserved2[PAGE_SIZE - 76];
+  UCHAR Reserved2[HV_PAGE_SIZE - 76];
 
   //
   // Guest to host interrupt count
