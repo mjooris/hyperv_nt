@@ -45,6 +45,17 @@ DrvEnableDriver(
   return TRUE;
 }
 
+VOID
+APIENTRY
+DrvDisableDriver(
+  VOID
+  )
+{
+  //
+  // No action.
+  //
+}
+
 DHPDEV
 APIENTRY
 DrvEnablePDEV(
