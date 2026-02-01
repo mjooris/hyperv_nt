@@ -14,7 +14,7 @@
 ULONG gIcDebugLevel = 0;
 #endif
 
-static VMBUS_VERSION mHvIcFrameworkVersions[] = {
+static HV_IC_VERSION mHvIcFrameworkVersions[] = {
   HV_IC_VERSION_V3,
   HV_IC_VERSION_2008
 };
@@ -22,14 +22,14 @@ static VMBUS_VERSION mHvIcFrameworkVersions[] = {
 NTSTATUS
 HvpIcProcessNegotiateMessage(
   IN  PHV_IC_MESSAGE_NEGOTIATE NegotiateMsg,
-  IN  VMBUS_VERSION            SupportedMessageVersions[],
+  IN  HV_IC_VERSION            SupportedMessageVersions[],
   IN  ULONG                    SupportedMessageVersionCount,
-  OUT PVMBUS_VERSION           MessageVersion
+  OUT PHV_IC_VERSION           MessageVersion
   )
 {
   ULONG         negotiateVersionCount;
   ULONG         packetLength;
-  VMBUS_VERSION frameworkVersion;
+  HV_IC_VERSION frameworkVersion;
   BOOLEAN       foundFrameworkVersion;
   BOOLEAN       foundMessageVersion;
 
@@ -52,8 +52,8 @@ HvpIcProcessNegotiateMessage(
   for (ULONG i = 0; i < ARRSIZE(mHvIcFrameworkVersions); i++) {
     for (ULONG j = 0; j < NegotiateMsg->FrameworkVersionCount; j++) {
       HvDebugPrint(1, "Checking framework version %u.%u against %u.%u",
-        GET_VMBUS_VERSION_MAJOR(mHvIcFrameworkVersions[i]), GET_VMBUS_VERSION_MINOR(mHvIcFrameworkVersions[i]),
-        GET_VMBUS_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_VMBUS_VERSION_MINOR(NegotiateMsg->Versions[j]));
+        GET_IC_VERSION_MAJOR(mHvIcFrameworkVersions[i]), GET_IC_VERSION_MINOR(mHvIcFrameworkVersions[i]),
+        GET_IC_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_IC_VERSION_MINOR(NegotiateMsg->Versions[j]));
 
       if (mHvIcFrameworkVersions[i] == NegotiateMsg->Versions[j]) {
         frameworkVersion = NegotiateMsg->Versions[j];
@@ -72,8 +72,8 @@ HvpIcProcessNegotiateMessage(
   for (ULONG i = 0; i < SupportedMessageVersionCount; i++) {
     for (ULONG j = NegotiateMsg->FrameworkVersionCount; j < negotiateVersionCount; j++) {
       HvDebugPrint(1, "Checking message version %u.%u against %u.%u",
-        GET_VMBUS_VERSION_MAJOR(SupportedMessageVersions[i]), GET_VMBUS_VERSION_MINOR(SupportedMessageVersions[i]),
-        GET_VMBUS_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_VMBUS_VERSION_MINOR(NegotiateMsg->Versions[j]));
+        GET_IC_VERSION_MAJOR(SupportedMessageVersions[i]), GET_IC_VERSION_MINOR(SupportedMessageVersions[i]),
+        GET_IC_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_IC_VERSION_MINOR(NegotiateMsg->Versions[j]));
 
       if (SupportedMessageVersions[i] == NegotiateMsg->Versions[j]) {
         *MessageVersion = NegotiateMsg->Versions[j];
@@ -95,8 +95,8 @@ HvpIcProcessNegotiateMessage(
   }
 
   HvDebugPrint(1, "Found supported framework version %u.%u, message version %u.%u",
-    GET_VMBUS_VERSION_MAJOR(frameworkVersion), GET_VMBUS_VERSION_MINOR(frameworkVersion),
-    GET_VMBUS_VERSION_MAJOR(*MessageVersion), GET_VMBUS_VERSION_MINOR(*MessageVersion));
+    GET_IC_VERSION_MAJOR(frameworkVersion), GET_IC_VERSION_MINOR(frameworkVersion),
+    GET_IC_VERSION_MAJOR(*MessageVersion), GET_IC_VERSION_MINOR(*MessageVersion));
 
   NegotiateMsg->FrameworkVersionCount = 1;
   NegotiateMsg->MessageVersionCount   = 1;

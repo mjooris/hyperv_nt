@@ -14,7 +14,7 @@ ULONG gHeartbeatDebugLevel = 0;
 
 static HV_GUID mVmbusHeartbeatId = VMBUS_ID_ICHEARTBEAT;
 
-static VMBUS_VERSION mHvIcHeartbeatVersions[] = {
+static HV_IC_VERSION mHvIcHeartbeatVersions[] = {
   HV_HEARTBEAT_VERSION_V3,
   HV_HEARTBEAT_VERSION_V1
 };

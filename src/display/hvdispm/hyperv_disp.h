@@ -22,12 +22,17 @@
 //
 // Display protocol versions.
 //
+typedef ULONG HV_DISP_VERSION, *PHV_DISP_VERSION;
+#define MAKE_HV_DISP_VERSION(major, minor)      ((((minor) << 16) & 0xFFFF0000) | ((major) & 0x0000FFFF))
+#define GET_HV_DISP_VERSION_MAJOR(version)      ((version) & 0xFFFF)
+#define GET_HV_DISP_VERSION_MINOR(version)      (((version) >> 16) & 0xFFFF)
+
 // Windows Server 2008 and 2008 R2.
-#define HV_DISP_VERSION_V3_0    MAKE_VMBUS_VERSION(3, 0)
+#define HV_DISP_VERSION_V3_0    MAKE_HV_DISP_VERSION(3, 0)
 // Windows 8 / Server 2012, 8.1 / 2012 R2, and 10 / 2016
-#define HV_DISP_VERSION_V3_2    MAKE_VMBUS_VERSION(3, 2)
+#define HV_DISP_VERSION_V3_2    MAKE_HV_DISP_VERSION(3, 2)
 // Windows 10 v1809 / Server 2019 and newer
-#define HV_DISP_VERSION_V3_5    MAKE_VMBUS_VERSION(3, 5)
+#define HV_DISP_VERSION_V3_5    MAKE_HV_DISP_VERSION(3, 5)
 
 #define HV_DISP_BITS_PER_BYTE   8
 
@@ -89,7 +94,7 @@ typedef struct {
   HV_DISP_MSG_HEADER Header;
 
   // Protocol version supported.
-  VMBUS_VERSION Version;
+  HV_DISP_VERSION Version;
 } HV_DISP_MSG_VERSION_REQUEST, *PHV_DISP_MSG_VERSION_REQUEST;
 
 //
@@ -101,11 +106,11 @@ typedef struct {
   HV_DISP_MSG_HEADER Header;
 
   // Host protocol version.
-  VMBUS_VERSION Version;
+  HV_DISP_VERSION Version;
   // Guest version sent was accepted.
-  UCHAR         Accepted;
+  UCHAR           Accepted;
   // Maximum display outputs supported.
-  UCHAR         MaxDisplayOutputs;
+  UCHAR           MaxDisplayOutputs;
 } HV_DISP_MSG_VERSION_RESPONSE, *PHV_DISP_MSG_VERSION_RESPONSE;
 
 //

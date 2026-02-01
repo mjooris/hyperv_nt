@@ -41,9 +41,9 @@
 //
 typedef ULONG VMBUS_VERSION, *PVMBUS_VERSION;
 
-#define MAKE_VMBUS_VERSION(major, minor)    ((((minor) << 16) & 0xFFFF0000) | ((major) & 0x0000FFFF))
-#define GET_VMBUS_VERSION_MAJOR(version)    ((version) & 0xFFFF)
-#define GET_VMBUS_VERSION_MINOR(version)    (((version) >> 16) & 0xFFFF)
+#define MAKE_VMBUS_VERSION(major, minor)    ((((major) << 16) & 0xFFFF0000) | ((minor) & 0x0000FFFF))
+#define GET_VMBUS_VERSION_MAJOR(version)    (((version) >> 16) & 0xFFFF)
+#define GET_VMBUS_VERSION_MINOR(version)    ((version) & 0xFFFF)
 
 #define VMBUS_VERSION_WS2008              MAKE_VMBUS_VERSION(0, 13)
 #define VMBUS_VERSION_WS2008R2            MAKE_VMBUS_VERSION(1, 1)

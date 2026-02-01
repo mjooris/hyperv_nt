@@ -160,7 +160,7 @@ HvpDispMSendVersion(
   versionMsg.Header.Pipe.Length = versionMsg.Header.Length;
 
   HvDebugPrint(1, "Sending display version: %u.%u", 
-    GET_VMBUS_VERSION_MAJOR(versionMsg.Version), GET_VMBUS_VERSION_MINOR(versionMsg.Version));
+    GET_HV_DISP_VERSION_MAJOR(versionMsg.Version), GET_HV_DISP_VERSION_MINOR(versionMsg.Version));
 
   //
   // Send version to Hyper-V.

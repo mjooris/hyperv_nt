@@ -23,9 +23,9 @@
 NTSTATUS
 HvpIcProcessNegotiateMessage(
   IN  PHV_IC_MESSAGE_NEGOTIATE NegotiateMsg,
-  IN  VMBUS_VERSION            SupportedMessageVersions[],
+  IN  HV_IC_VERSION            SupportedMessageVersions[],
   IN  ULONG                    SupportedMessageVersionCount,
-  OUT PVMBUS_VERSION           MessageVersion
+  OUT PHV_IC_VERSION           MessageVersion
   );
 
 NTSTATUS

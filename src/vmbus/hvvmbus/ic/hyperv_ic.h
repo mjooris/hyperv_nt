@@ -17,11 +17,16 @@
 // IC common.
 //
 
+typedef ULONG HV_IC_VERSION, *PHV_IC_VERSION;
+#define MAKE_IC_VERSION(major, minor)    ((((minor) << 16) & 0xFFFF0000) | ((major) & 0x0000FFFF))
+#define GET_IC_VERSION_MAJOR(version)    ((version) & 0xFFFF)
+#define GET_IC_VERSION_MINOR(version)    (((version) >> 16) & 0xFFFF)
+
 //
 // IC framework versions.
 //
-#define HV_IC_VERSION_2008      MAKE_VMBUS_VERSION(1, 0)
-#define HV_IC_VERSION_V3        MAKE_VMBUS_VERSION(3, 0)
+#define HV_IC_VERSION_2008      MAKE_IC_VERSION(1, 0)
+#define HV_IC_VERSION_V3        MAKE_IC_VERSION(3, 0)
 
 //
 // IC message types.
@@ -87,8 +92,8 @@ typedef struct {
 //
 
 // Heartbeat versions.
-#define HV_HEARTBEAT_VERSION_V1   MAKE_VMBUS_VERSION(1, 0)
-#define HV_HEARTBEAT_VERSION_V3   MAKE_VMBUS_VERSION(3, 0)
+#define HV_HEARTBEAT_VERSION_V1   MAKE_IC_VERSION(1, 0)
+#define HV_HEARTBEAT_VERSION_V3   MAKE_IC_VERSION(3, 0)
 
 // Heartbeat sequence message.
 typedef struct {
