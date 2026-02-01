@@ -38,7 +38,7 @@ HvpDispDrvGetAvailableModes(
   //
   // Get the number of modes supported from the miniport driver.
   //
-  result = EngDeviceIoControl(
+  result = DEVIOCONTROL(
     DriverHandle,
     IOCTL_VIDEO_QUERY_NUM_AVAIL_MODES,
     NULL,
@@ -47,7 +47,7 @@ HvpDispDrvGetAvailableModes(
     sizeof (modes),
     &returnedLength
   );
-  if (result != 0) {
+  if (!DEVIOCONTROL_SUCCESS(result)) {
     HvDispDrvDbgPrint(0, "Failed to get number of available modes (0x%X)", result);
     return 0;
   }
@@ -56,7 +56,7 @@ HvpDispDrvGetAvailableModes(
   // Allocate a buffer for the mode information.
   //
   *ModeInfoLength = modes.ModeInformationLength;
-  *ModeInfo       = (PVIDEO_MODE_INFORMATION) EngAllocMem(0, modes.NumModes * modes.ModeInformationLength, ALLOC_TAG);
+  *ModeInfo       = (PVIDEO_MODE_INFORMATION) ALLOC_BUFFER(modes.NumModes * modes.ModeInformationLength);
   if (*ModeInfo == NULL) {
     HvDispDrvDbgPrint(0, "Failed to allocate mode information");
     return 0;
@@ -65,7 +65,7 @@ HvpDispDrvGetAvailableModes(
   //
   // Get the available modes from the miniport driver.
   //
-  result = EngDeviceIoControl(
+  result = DEVIOCONTROL(
     DriverHandle,
     IOCTL_VIDEO_QUERY_AVAIL_MODES,
     NULL,
@@ -74,10 +74,10 @@ HvpDispDrvGetAvailableModes(
     modes.NumModes * modes.ModeInformationLength,
     &returnedLength
   );
-  if (result != 0) {
+  if (!DEVIOCONTROL_SUCCESS(result)) {
     HvDispDrvDbgPrint(0, "Failed to get available modes (0x%X)", result);
 
-    EngFreeMem(*ModeInfo);
+    FREE_BUFFER(*ModeInfo);
     *ModeInfo = NULL;
     return 0;
   }
@@ -117,7 +117,7 @@ HvpDispDrvInitSurface(
   //
   // Set the current display mode on the miniport driver.
   //
-  result = EngDeviceIoControl(
+  result = DEVIOCONTROL(
     HvDispPdev->DriverHandle,
     IOCTL_VIDEO_SET_CURRENT_MODE,
     &HvDispPdev->CurrentModeIndex,
@@ -126,7 +126,7 @@ HvpDispDrvInitSurface(
     0,
     &returnedLength
   );
-  if (result != 0) {
+  if (!DEVIOCONTROL_SUCCESS(result)) {
     HvDispDrvDbgPrint(0, "Failed to set mode index %u (0x%X)", HvDispPdev->CurrentModeIndex, result);
     return FALSE;
   }
@@ -137,7 +137,7 @@ HvpDispDrvInitSurface(
   if (MapMemory) {
     videoMemory.RequestedVirtualAddress = NULL;\
 
-    result = EngDeviceIoControl(
+    result = DEVIOCONTROL(
       HvDispPdev->DriverHandle,
       IOCTL_VIDEO_MAP_VIDEO_MEMORY,
       &videoMemory,
@@ -146,7 +146,7 @@ HvpDispDrvInitSurface(
       sizeof (videoMemoryInfo),
       &returnedLength
     );
-    if (result != 0) {
+    if (!DEVIOCONTROL_SUCCESS(result)) {
       HvDispDrvDbgPrint(0, "Failed to map video memory (0x%X)", result);
       return FALSE;
     }
@@ -172,7 +172,7 @@ HvpDispDrvInitSurface(
     }
 
     HvDispPdev->PointerAttrsLength = sizeof (*HvDispPdev->PointerAttrs) + ((sizeof (UCHAR) * maxPtrWidth * maxPtrHeight) * 2);
-    HvDispPdev->PointerAttrs = (PVIDEO_POINTER_ATTRIBUTES) EngAllocMem(0, HvDispPdev->PointerAttrsLength, ALLOC_TAG);
+    HvDispPdev->PointerAttrs = (PVIDEO_POINTER_ATTRIBUTES) ALLOC_BUFFER(HvDispPdev->PointerAttrsLength);
     if (HvDispPdev->PointerAttrs == NULL) {
       HvDispDrvDbgPrint(0, "Failed to allocate pointer buffer");
       return FALSE;
@@ -192,7 +192,7 @@ HvpDispDrvDeleteSurface(
   DWORD                     result;
 
   videoMemory.RequestedVirtualAddress = HvDispPdev->FramebufferBase;
-  result = EngDeviceIoControl(
+  result = DEVIOCONTROL(
     HvDispPdev->DriverHandle,
     IOCTL_VIDEO_UNMAP_VIDEO_MEMORY,
     &videoMemory,
@@ -201,7 +201,7 @@ HvpDispDrvDeleteSurface(
     0,
     &returnedLength
   );
-  if (result != 0) {
+  if (!DEVIOCONTROL_SUCCESS(result)) {
     HvDispDrvDbgPrint(0, "Failed to unmap video memory (0x%X)", result);
   }
 }
@@ -257,7 +257,7 @@ HvpDispDrvInit(
 
   if (modeMatch == NULL) {
     HvDispDrvDbgPrint(0, "Failed to match requested display mode");
-    EngFreeMem(modeInfo);
+    FREE_BUFFER(modeInfo);
     return FALSE;
   }
   HvDispDrvDbgPrint(1, "Matched mode: %ux%ux%u", modePtr->VisScreenWidth, modePtr->VisScreenHeight, modePtr->BitsPerPlane);
@@ -284,8 +284,13 @@ HvpDispDrvInit(
   GdiInfo->ulVertSize         = modeMatch->YMillimeter;
   GdiInfo->ulHorzRes          = HvDispPdev->CurrentWidth;
   GdiInfo->ulVertRes          = HvDispPdev->CurrentHeight;
+#ifdef HV_NT3_DISPLAY_DRV
+  GdiInfo->ulDesktopHorzRes   = HvDispPdev->CurrentWidth;
+  GdiInfo->ulDesktopVertRes   = HvDispPdev->CurrentHeight;
+#else
   GdiInfo->ulPanningHorzRes   = HvDispPdev->CurrentWidth;
   GdiInfo->ulPanningVertRes   = HvDispPdev->CurrentHeight;
+#endif
   GdiInfo->cBitsPixel         = HvDispPdev->CurrentBitsPerPixel;
   GdiInfo->cPlanes            = modeInfo->NumberOfPlanes;
   GdiInfo->ulVRefresh         = modeInfo->Frequency;
@@ -368,6 +373,6 @@ HvpDispDrvInit(
     DevInfo->iDitherFormat    = BMF_16BPP;
   }
 
-  EngFreeMem(modeInfo);
+  FREE_BUFFER(modeInfo);
   return TRUE;
 }

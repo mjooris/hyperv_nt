@@ -9,9 +9,14 @@
 #define _HV_DISPLAY_DRV_
 
 #include "stddef.h"
-#include <stdarg.h>
+
+#ifdef HV_NT3_DISPLAY_DRV
+#include "windows.h"
+#else
 #include "windef.h"
 #include "wingdi.h"
+#endif
+
 #include "winddi.h"
 #include "devioctl.h"
 #include "ntddvdeo.h"
@@ -27,6 +32,20 @@
 
 #define HOOKS_BMF16BPP 0
 #define HOOKS_BMF32BPP 0
+
+#ifdef HV_NT3_DISPLAY_DRV
+#define ALLOC_BUFFER(l)                           LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, (l))
+#define FREE_BUFFER(b)                            LocalFree((b))
+#define DEVIOCONTROL(h, c, ib, ibl, ob, obl, br)  DeviceIoControl((h), (c), (ib), (ibl), (ob), (obl), (br), NULL)
+#define DEVIOCONTROL_SUCCESS(x)                   ((x) != 0)
+
+#define GDI_DRIVER_VERSION                        0x3500
+#else
+#define ALLOC_BUFFER(l)                           EngAllocMem(0, (l), ALLOC_TAG)
+#define FREE_BUFFER(b)                            EngFreeMem((b))
+#define DEVIOCONTROL(h, c, ib, ibl, ob, obl, br)  EngDeviceIoControl((h), (c), (ib), (ibl), (ob), (obl), (br))
+#define DEVIOCONTROL_SUCCESS(x)                   ((x) == 0)
+#endif
 
 //
 // Display driver data.
@@ -74,12 +93,11 @@ extern ULONG gDebugLevel;
 VOID
 HvpDispDrvDbgPrint(
   IN ULONG DebugPrintLevel,
-  IN PCHAR DebugPrefix,
   IN PCHAR DebugMessage,
   ...
   );
 
-#define HvDispDrvDbgPrint(level, fmt, ...) { HvpDispDrvDbgPrint(level, __FUNCTION__ "(): ", fmt "\n", ##__VA_ARGS__); }
+#define HvDispDrvDbgPrint(level, fmt, ...) { HvpDispDrvDbgPrint(level, __FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
 #else
 #define HvDispDrvDbgPrint(level, fmt, ...)
 #endif

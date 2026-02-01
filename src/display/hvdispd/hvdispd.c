@@ -56,8 +56,13 @@ DrvEnablePDEV(
   OUT ULONG     *pdevcaps,
   IN  ULONG     cjDevInfo,
   OUT DEVINFO   *pdi,
+#ifdef HV_NT3_DISPLAY_DRV
+  IN  PWSTR     pwszDataFile,
+  IN  PWSTR     pwszDeviceName,
+#else
   IN  HDEV      hdev,
   IN  LPWSTR    pwszDeviceName,
+#endif
   IN  HANDLE    hDriver
   )
 {
@@ -65,12 +70,12 @@ DrvEnablePDEV(
   GDIINFO         gdiInfo;
   DEVINFO         devInfo;
 
-  HvDispDrvDbgPrint(1, "Enable PDEV (m: 0x%X, h: 0x%X hdev: 0x%X)", pdm, hDriver, hdev);
+  HvDispDrvDbgPrint(1, "Enable PDEV (mode: 0x%X, handle: 0x%X)", pdm, hDriver);
 
   //
   // Allocate the physical device data and store the screen handle.
   //
-  hvDispPdev = (PHV_DISP_PDEV) EngAllocMem(0, sizeof (*hvDispPdev), ALLOC_TAG);
+  hvDispPdev = (PHV_DISP_PDEV) ALLOC_BUFFER(sizeof (*hvDispPdev));
   if (hvDispPdev == NULL) {
     HvDispDrvDbgPrint(0, "Failed to allocate driver data");
     return NULL;
@@ -83,7 +88,7 @@ DrvEnablePDEV(
   //
   if (!HvpDispDrvInit(hvDispPdev, pdm, &gdiInfo, &devInfo)) {
     HvDispDrvDbgPrint(0, "Failed to initialize driver data");
-    EngFreeMem(hvDispPdev);
+    FREE_BUFFER(hvDispPdev);
     return NULL;
   }
 
@@ -99,7 +104,7 @@ DrvEnablePDEV(
   //
   if (!HvpDispDInitPalette(hvDispPdev, &devInfo)) {
     HvDispDrvDbgPrint(0, "Failed to initialize palette data");
-    EngFreeMem(hvDispPdev);
+    FREE_BUFFER(hvDispPdev);
     return NULL;
   }
 
@@ -131,7 +136,7 @@ DrvDisablePDEV(
 {
   HvDispDrvDbgPrint(1, "Disable PDEV (hpdev: 0x%X)", dhpdev);
   HvpDispDFreePalette((PHV_DISP_PDEV) dhpdev);
-  EngFreeMem(dhpdev);
+  FREE_BUFFER(dhpdev);
 }
 
 HSURF
@@ -213,7 +218,11 @@ DrvDisableSurface(
   hvDispPdev->EngineHsurf = NULL;
 }
 
+#ifdef HV_NT3_DISPLAY_DRV
+VOID
+#else
 BOOL
+#endif
 APIENTRY
 DrvAssertMode(
   IN DHPDEV   dhpdev,
@@ -229,9 +238,12 @@ DrvAssertMode(
   hvDispPdev = (PHV_DISP_PDEV) dhpdev;
 
   if (bEnable) {
-    return HvpDispDrvInitSurface(hvDispPdev, FALSE);
+#ifndef HV_NT3_DISPLAY_DRV
+    return
+#endif
+    HvpDispDrvInitSurface(hvDispPdev, FALSE);
   } else {
-    result = EngDeviceIoControl(
+    result = DEVIOCONTROL(
       hvDispPdev->DriverHandle,
       IOCTL_VIDEO_RESET_DEVICE,
       NULL,
@@ -240,13 +252,17 @@ DrvAssertMode(
       0,
       &returnedLength
     );
-    if (result != 0) {
+    if (!DEVIOCONTROL_SUCCESS(result)) {
       HvDispDrvDbgPrint(0, "Failed to reset device (0x%X)", result);
+#ifndef HV_NT3_DISPLAY_DRV
       return FALSE;
+#endif
     }
   }
 
+#ifndef HV_NT3_DISPLAY_DRV
   return TRUE;
+#endif
 }
 
 ULONG
@@ -311,7 +327,7 @@ DrvGetModes(
     }
   }
 
-  EngFreeMem(modeInfo);
+  FREE_BUFFER(modeInfo);
   return outputLength;
 }
 
@@ -351,7 +367,7 @@ DrvSetPointerShape(
   // If no mask, hide the pointer.
   //
   if (psoMask == NULL) {
-    result = EngDeviceIoControl(
+    result = DEVIOCONTROL(
       hvDispPdev->DriverHandle,
       IOCTL_VIDEO_DISABLE_POINTER,
       NULL,
@@ -360,7 +376,7 @@ DrvSetPointerShape(
       0,
       &returnedLength
     );
-    if (result != 0) {
+    if (!DEVIOCONTROL_SUCCESS(result)) {
       HvDispDrvDbgPrint(0, "Failed to disable pointer");
     }
 
@@ -385,7 +401,7 @@ DrvSetPointerShape(
     HvDispDrvDbgPrint(0, "Failed to set pointer shape");
     if (hvDispPdev->PointerHwActive) {
       hvDispPdev->PointerHwActive = FALSE;
-      result = EngDeviceIoControl(
+      result = DEVIOCONTROL(
         hvDispPdev->DriverHandle,
         IOCTL_VIDEO_DISABLE_POINTER,
         NULL,
@@ -394,7 +410,7 @@ DrvSetPointerShape(
         0,
         &returnedLength
       );
-      if (result != 0) {
+      if (!DEVIOCONTROL_SUCCESS(result)) {
         HvDispDrvDbgPrint(0, "Failed to disable pointer");
       }
     }
@@ -428,7 +444,7 @@ DrvMovePointer(
     //
     // -1, -1 indicates to hide the pointer.
     //
-    result = EngDeviceIoControl(
+    result = DEVIOCONTROL(
       hvDispPdev->DriverHandle,
       IOCTL_VIDEO_DISABLE_POINTER,
       NULL,
@@ -437,7 +453,7 @@ DrvMovePointer(
       0,
       &returnedLength
     );
-    if (result != 0) {
+    if (!DEVIOCONTROL_SUCCESS(result)) {
       HvDispDrvDbgPrint(0, "Failed to disable pointer");
     }
   } else {
@@ -447,7 +463,7 @@ DrvMovePointer(
     pointerPos.Column = ((SHORT) x) - ((SHORT) hvDispPdev->PointerHotSpot.x);
     pointerPos.Row    = ((SHORT) y) - ((SHORT) hvDispPdev->PointerHotSpot.y);
 
-    result = EngDeviceIoControl(
+    result = DEVIOCONTROL(
       hvDispPdev->DriverHandle,
       IOCTL_VIDEO_SET_POINTER_POSITION,
       &pointerPos,
@@ -456,7 +472,7 @@ DrvMovePointer(
       0,
       &returnedLength
     );
-    if (result != 0) {
+    if (!DEVIOCONTROL_SUCCESS(result)) {
       HvDispDrvDbgPrint(0, "Failed to set pointer position");
     }
   }

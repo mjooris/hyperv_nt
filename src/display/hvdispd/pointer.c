@@ -279,7 +279,7 @@ HvpDispDrvSetPointer(
   //
   // Send the new pointer shape to the miniport driver.
   //
-  result = EngDeviceIoControl(
+  result = DEVIOCONTROL(
     HvDispPdev->DriverHandle,
     IOCTL_VIDEO_SET_POINTER_ATTR,
     HvDispPdev->PointerAttrs,
@@ -288,7 +288,7 @@ HvpDispDrvSetPointer(
     0,
     &returnedLength
   );
-  if (result != 0) {
+  if (!DEVIOCONTROL_SUCCESS(result)) {
     HvDispDrvDbgPrint(0, "Failed to set pointer attributes (0x%X)", result);
     return FALSE;
   }
@@ -314,7 +314,7 @@ HvpDispDrvInitPointer(
   //
   // Query the miniport driver's pointer support.
   //
-  result = EngDeviceIoControl(
+  result = DEVIOCONTROL(
     HvDispPdev->DriverHandle,
     IOCTL_VIDEO_QUERY_POINTER_CAPABILITIES,
     &HvDispPdev->CurrentModeIndex,
@@ -323,7 +323,7 @@ HvpDispDrvInitPointer(
     sizeof (HvDispPdev->PointerCaps),
     &returnedLength
   );
-  if (result != 0) {
+  if (!DEVIOCONTROL_SUCCESS(result)) {
     HvDispDrvDbgPrint(0, "Failed to query pointer capabilities (0x%X)", result);
     return FALSE;
   }

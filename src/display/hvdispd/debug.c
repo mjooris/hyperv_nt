@@ -6,6 +6,7 @@
 //
 
 #include "hvdispd.h"
+#include <stdarg.h>
 
 #if DBG
 
@@ -14,7 +15,6 @@ ULONG gDebugLevel = 1;
 VOID
 HvpDispDrvDbgPrint(
   IN ULONG DebugPrintLevel,
-  IN PCHAR DebugPrefix,
   IN PCHAR DebugMessage,
   ...
   )
@@ -23,7 +23,10 @@ HvpDispDrvDbgPrint(
 
   va_start(ap, DebugMessage);
   if (DebugPrintLevel <= gDebugLevel) {
-    EngDebugPrint(DebugPrefix, DebugMessage, ap);
+#ifdef HV_NT3_DISPLAY_DRV
+#else
+    EngDebugPrint("", DebugMessage, ap);
+#endif
   }
 
   va_end(ap);
