@@ -21,6 +21,57 @@ HvpTimerDpc(
   }
 }
 
+HYPERV_API
+ULONG
+HvGetDebugLevel(
+  IN PUNICODE_STRING  RegistryPath
+  )
+{
+  RTL_QUERY_REGISTRY_TABLE  parameters[2];
+  UNICODE_STRING            parametersPath;
+  ULONG                     debugLevel;
+  ULONG                     defaultDebugLevel;
+  NTSTATUS                  ntStatus;
+
+  defaultDebugLevel = 0;
+  RtlZeroMemory(parameters, sizeof (parameters));
+
+  RtlInitUnicodeString(&parametersPath, NULL);
+  parametersPath.MaximumLength = RegistryPath->Length + sizeof (L"\\Parameters");
+  parametersPath.Buffer = ExAllocatePool(PagedPool, parametersPath.MaximumLength);
+  if (parametersPath.Buffer == NULL) {
+    return 0;
+  }
+
+  //
+  // Query the registry for the debug level.
+  //
+  RtlZeroMemory(parametersPath.Buffer, parametersPath.MaximumLength);
+  RtlAppendUnicodeToString(&parametersPath, RegistryPath->Buffer);
+  RtlAppendUnicodeToString(&parametersPath, L"\\Parameters");
+
+  parameters[0].Flags         = RTL_QUERY_REGISTRY_DIRECT;
+  parameters[0].Name          = L"DebugLevel";
+  parameters[0].EntryContext  = &debugLevel;
+  parameters[0].DefaultType   = REG_DWORD;
+  parameters[0].DefaultData   = &defaultDebugLevel;
+  parameters[0].DefaultLength = sizeof (debugLevel);
+
+  ntStatus = RtlQueryRegistryValues(
+    RTL_REGISTRY_ABSOLUTE | RTL_REGISTRY_OPTIONAL,
+    parametersPath.Buffer,
+    parameters,
+    NULL,
+    NULL
+  );
+
+  ExFreePool(parametersPath.Buffer);
+  if (!NT_SUCCESS(ntStatus)) {
+    return 0;
+  }
+  return debugLevel;
+}
+
 /// @brief Checks the current platform for Hyper-V presence.
 /// @return STATUS_SUCCESS if the current platform is Hyper-V.
 HYPERV_API

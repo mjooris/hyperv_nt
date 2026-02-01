@@ -21,6 +21,26 @@
 
 #define HV_MOUSE_PROTO_REQUEST_TRANS_ID   0xCAFECAFE
 
+//
+// Definitions for compatibility with NT 3.51 and older.
+//
+
+#ifndef WHEELMOUSE_I8042_HARDWARE
+#define WHEELMOUSE_I8042_HARDWARE   0x0020
+#endif
+
+#ifndef MOUSE_WHEEL
+#define MOUSE_WHEEL                 0x0400
+#endif
+
+typedef union {
+  ULONG Buttons;
+  struct  {
+    USHORT  ButtonFlags;
+    USHORT  ButtonData;
+  };
+} HV_BUTTON_DATA;
+
 typedef struct {
   // Pointer to the driver object.
   PDRIVER_OBJECT  DriverObject;
@@ -30,8 +50,6 @@ typedef struct {
   PDEVICE_OBJECT  VmbusDeviceObject;
   // VMBus channel handle.
   HV_HANDLE       ChannelHandle;
-  // Debugging level.
-  ULONG           DebugLevel;
 
   // Packet buffer.
   PVOID           PacketBuffer;
@@ -52,24 +70,13 @@ typedef struct {
   CONNECT_DATA      MouseClassConnection;
   // Mouse enable count from mouse class.
   ULONG             MouseEnableCount;
+  // Mouse enable count lock.
+  KSPIN_LOCK        MouseEnableLock;
   // Mouse data to be passed to mouse class driver callback.
   MOUSE_INPUT_DATA  InputData;
   // Last button states.
   UCHAR             LastButtons;
 } HV_MOUSE_DATA, *PHV_MOUSE_DATA;
-
-#define HV_MOUSE_DBG_ALL    0
-#define HV_MOUSE_DBG_INIT   BIT0
-#define HV_MOUSE_DBG_BTNS   BIT1
-#define HV_MOUSE_DBG_XY     BIT2
-
-#if DBG
-#define HvMouseDbgPrint(mouseData, level, fmt, ...) { \
-  if ((level == HV_MOUSE_DBG_ALL) || ((mouseData)->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
-}
-#else
-#define HvMouseDbgPrint(mouseData, level, fmt, ...)
-#endif
 
 /// @brief Callback function invoked when new mouse packets get received.
 /// @param ChannelHandle The handle to the VMBus channel.
@@ -94,16 +101,6 @@ HvpMouseConnect(
 /// @return A status code indicating the function result.
 NTSTATUS
 HvpMouseInitialize(
-  IN OUT PHV_MOUSE_DATA   MouseData,
-  IN     PUNICODE_STRING  RegistryPath
-  );
-
-/// @brief Gets the driver parameters from the registry
-/// @param MouseData A pointer to the mouse driver state.
-/// @param RegistryPath The registry path for this driver.
-/// @return A status code indicating the function result.
-NTSTATUS
-HvpMouseQueryParameters(
   IN OUT PHV_MOUSE_DATA   MouseData,
   IN     PUNICODE_STRING  RegistryPath
   );

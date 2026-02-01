@@ -11,9 +11,18 @@
 #include "hvdev.h"
 #include "vmbus.h"
 
+//
+// Implemented by each driver.
+//
+extern ULONG gDebugLevel;
+
 #if DBG
+#define HvDebugPrint(level, fmt, ...) { \
+  if (level <= gDebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
+}
 #define HvDbgPrint(fmt, ...) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
 #else
+#define HvDebugPrint(level, fmt, ...)
 #define HvDbgPrint(fmt, ...)
 #endif
 
@@ -66,6 +75,15 @@ typedef struct {
 //
 // Hyper-V util functions.
 //
+
+/// @brief Gets the debug level from the registry.
+/// @param RegistryPath The registry path for the driver.
+/// @return The debug level if one was found; otherwise 0.
+HYPERV_API
+ULONG
+HvGetDebugLevel(
+  IN PUNICODE_STRING  RegistryPath
+  );
 
 /// @brief Checks the current platform for Hyper-V presence.
 /// @return STATUS_SUCCESS if the current platform is Hyper-V.

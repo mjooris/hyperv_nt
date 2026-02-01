@@ -9,6 +9,11 @@
 
 static HV_GUID mVmbusMouseId = VMBUS_ID_MOUSE;
 
+//
+// Debug print level.
+//
+ULONG gDebugLevel = 0;
+
 VOID
 HvpMouseChannelCallback(
   IN HV_HANDLE      ChannelHandle,
@@ -21,6 +26,7 @@ HvpMouseChannelCallback(
   PSERVICE_CALLBACK_ROUTINE mouseClassCallback;
   PMOUSE_INPUT_DATA         inputData;
   PMOUSE_INPUT_DATA         inputDataEnd;
+  HV_BUTTON_DATA            buttonData;
   UCHAR                     buttonsDelta;
   ULONG                     elementsRead;
 
@@ -49,7 +55,7 @@ HvpMouseChannelCallback(
     if (ntStatus == STATUS_NOT_FOUND) {
       break;
     } else if (!NT_SUCCESS(ntStatus)) {
-      HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_ALL, "Failed to read packet (0x%X)", ntStatus);
+      HvDebugPrint(0, "Failed to read packet (0x%X)", ntStatus);
       break;
     }
 
@@ -57,8 +63,7 @@ HvpMouseChannelCallback(
     // Handle only HID messages.
     //
     if (pipeMessage->PipeHeader.Type != HvHidPipeMessageTypeData) {
-      HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_ALL, "Invalid pipe message type %u received",
-        pipeMessage->PipeHeader.Type);
+      HvDebugPrint(0, "Invalid pipe message type %u received", pipeMessage->PipeHeader.Type);
       continue;
     }
     
@@ -105,25 +110,25 @@ HvpMouseChannelCallback(
         //
         // Process mouse button states.
         //
-        inputData->Buttons = 0;
+        buttonData.Buttons = 0;
         if (MouseData->LastButtons ^ inputReport->Buttons) {
           buttonsDelta = inputReport->Buttons ^ MouseData->LastButtons;
 
           // Button 1.
           if (buttonsDelta & BIT0) {
-            inputData->ButtonFlags |= (inputReport->Buttons & BIT0) ? MOUSE_BUTTON_1_DOWN : MOUSE_BUTTON_1_UP;
+            buttonData.ButtonFlags |= (inputReport->Buttons & BIT0) ? MOUSE_BUTTON_1_DOWN : MOUSE_BUTTON_1_UP;
           }
           // Button 2.
           if (buttonsDelta & BIT1) {
-            inputData->ButtonFlags |= (inputReport->Buttons & BIT1) ? MOUSE_BUTTON_2_DOWN : MOUSE_BUTTON_2_UP;
+            buttonData.ButtonFlags |= (inputReport->Buttons & BIT1) ? MOUSE_BUTTON_2_DOWN : MOUSE_BUTTON_2_UP;
           }
           // Button 3.
           if (buttonsDelta & BIT2) {
-            inputData->ButtonFlags |= (inputReport->Buttons & BIT2) ? MOUSE_BUTTON_3_DOWN : MOUSE_BUTTON_3_UP;
+            buttonData.ButtonFlags |= (inputReport->Buttons & BIT2) ? MOUSE_BUTTON_3_DOWN : MOUSE_BUTTON_3_UP;
           }
 
           MouseData->LastButtons = inputReport->Buttons;
-          HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_BTNS, "Buttons: 0x%X, delta: 0x%X", inputReport->Buttons, buttonsDelta);
+          HvDebugPrint(2, "Buttons: 0x%X, delta: 0x%X", inputReport->Buttons, buttonsDelta);
         }
 
         //
@@ -133,17 +138,19 @@ HvpMouseChannelCallback(
         inputData->Flags = MOUSE_MOVE_ABSOLUTE;
         inputData->LastX = inputReport->X * 2;
         inputData->LastY = inputReport->Y * 2;
-        HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_XY, "X: %u, Y: %u", inputReport->X, inputReport->Y);
+        HvDebugPrint(2, "X: %u, Y: %u", inputReport->X, inputReport->Y);
  
         if (inputReport->Wheel != 0) {
           if (inputReport->Wheel & 0x80) {
-            inputData->ButtonData = 0xFF88;
+            buttonData.ButtonData = 0xFF88;
           } else {
-            inputData->ButtonData = 0x0078;
+            buttonData.ButtonData = 0x0078;
           }
-          inputData->ButtonFlags |= MOUSE_WHEEL;
-          HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_BTNS, "Wheel: 0x%X", inputReport->Wheel);
+          buttonData.ButtonFlags |= MOUSE_WHEEL;
+          HvDebugPrint(2, "Wheel: 0x%X", inputReport->Wheel);
         }
+
+        inputData->Buttons = buttonData.Buttons;
 
         //
         // Invoke the mouse class callback.
@@ -153,8 +160,7 @@ HvpMouseChannelCallback(
         break;
 
       default:
-        HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_ALL, "Unknown HID message type %u, length: 0x%X",
-          pipeMessage->Header.Type, pipeMessage->Header.Length);
+        HvDebugPrint(0, "Unknown HID message type %u, length: 0x%X", pipeMessage->Header.Type, pipeMessage->Header.Length);
         break;
     }
   }
@@ -181,7 +187,7 @@ HvpMouseConnect(
     MouseData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_ALL, "Failed to open channel (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to open channel (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -214,11 +220,11 @@ HvpMouseConnect(
   // Wait for protocol response to be received.
   //
   if (!HvWaitEvent(&MouseData->ProtocolResponseEvent, HV_MOUSE_TIMEOUT)) {
-    HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_ALL, "Timed out waiting for protocol response");
+    HvDebugPrint(0, "Timed out waiting for protocol response");
     return STATUS_TIMEOUT;
   }
 
-  HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_INIT, "Got HID protocol version %u.%u response status: 0x%X",
+  HvDebugPrint(1, "Got HID protocol version %u.%u response status: 0x%X",
     MouseData->ProtocolResponse.Version.Major,
     MouseData->ProtocolResponse.Version.Minor,
     MouseData->ProtocolResponse.Status
@@ -231,7 +237,7 @@ HvpMouseConnect(
   // Wait for initial device info to be received.
   //
   if (!HvWaitEvent(&MouseData->InitialDeviceInfoEvent, HV_MOUSE_TIMEOUT)) {
-    HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_ALL, "Timed out waiting for device info response");
+    HvDebugPrint(0, "Timed out waiting for device info response");
     return STATUS_TIMEOUT;
   }
 
@@ -255,7 +261,7 @@ HvpMouseConnect(
     return ntStatus;
   }
 
-  HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_INIT, "Hyper-V Mouse VenID: 0x%04X ProdID: 0x%04X, version 0x%X",
+  HvDebugPrint(1, "Hyper-V Mouse VenID: 0x%04X ProdID: 0x%04X, version 0x%X",
     MouseData->InitialDeviceInfo->Info.VendorId,
     MouseData->InitialDeviceInfo->Info.ProductId,
     MouseData->InitialDeviceInfo->Info.Version
@@ -352,7 +358,7 @@ HvpMouseInitialize(
       &MouseData->DeviceObject
     );
     if (NT_SUCCESS(ntStatus)) {
-      HvMouseDbgPrint(MouseData, HV_MOUSE_DBG_INIT, "Created Hyper-V mouse device at %ws", deviceName.Buffer);
+      HvDebugPrint(1, "Created Hyper-V mouse device at %ws", deviceName.Buffer);
       MouseData->DeviceObject->DeviceExtension = MouseData;
       break;
     }
@@ -390,68 +396,6 @@ HvpMouseInitialize(
 }
 
 NTSTATUS
-HvpMouseQueryParameters(
-  IN OUT PHV_MOUSE_DATA   MouseData,
-  IN     PUNICODE_STRING  RegistryPath
-  )
-{
-  RTL_QUERY_REGISTRY_TABLE  parameters[2];
-  UNICODE_STRING            parametersPath;
-  ULONG                     debugLevel;
-  ULONG                     defaultDebugLevel;
-  NTSTATUS                  ntStatus;
-
-  defaultDebugLevel = 0;
-  RtlZeroMemory(parameters, sizeof (parameters));
-
-  //
-  // Fill driver defaults.
-  //
-  MouseData->DebugLevel = defaultDebugLevel;
-
-  RtlInitUnicodeString(&parametersPath, NULL);
-  parametersPath.MaximumLength = RegistryPath->Length + sizeof (L"\\Parameters");
-  parametersPath.Buffer = ExAllocatePool(PagedPool, parametersPath.MaximumLength);
-  if (parametersPath.Buffer == NULL) {
-    return STATUS_INSUFFICIENT_RESOURCES;
-  }
-
-  //
-  // Query the registry for driver parameters.
-  //
-  RtlZeroMemory(parametersPath.Buffer, parametersPath.MaximumLength);
-  RtlAppendUnicodeToString(&parametersPath, RegistryPath->Buffer);
-  RtlAppendUnicodeToString(&parametersPath, L"\\Parameters");
-
-  parameters[0].Flags         = RTL_QUERY_REGISTRY_DIRECT;
-  parameters[0].Name          = L"DebugLevel";
-  parameters[0].EntryContext  = &debugLevel;
-  parameters[0].DefaultType   = REG_DWORD;
-  parameters[0].DefaultData   = &defaultDebugLevel;
-  parameters[0].DefaultLength = sizeof (debugLevel);
-
-  ntStatus = RtlQueryRegistryValues(
-    RTL_REGISTRY_ABSOLUTE | RTL_REGISTRY_OPTIONAL,
-    parametersPath.Buffer,
-    parameters,
-    NULL,
-    NULL
-  );
-
-  ExFreePool(parametersPath.Buffer);
-  if (!NT_SUCCESS(ntStatus) && (ntStatus != STATUS_OBJECT_NAME_NOT_FOUND)) {
-    return ntStatus;
-  }
-
-  //
-  // Fill driver parameters.
-  //
-  MouseData->DebugLevel = debugLevel;
-
-  return STATUS_SUCCESS;
-}
-
-NTSTATUS
 HvMouseDispatchCreateClose(
   IN PDEVICE_OBJECT DeviceObject,
   IN PIRP           Irp
@@ -484,7 +428,7 @@ HvMouseDispatchInternalDeviceControl(
   irpSp                     = IoGetCurrentIrpStackLocation(Irp);
   ntStatus                  = STATUS_SUCCESS;
 
-  HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_INIT, "I/O control code: 0x%X",
+  HvDebugPrint(1, "I/O control code: 0x%X",
     irpSp->Parameters.DeviceIoControl.IoControlCode);
   switch (irpSp->Parameters.DeviceIoControl.IoControlCode) {
     case IOCTL_INTERNAL_MOUSE_CONNECT:
@@ -521,7 +465,7 @@ HvMouseDispatchInternalDeviceControl(
         break;
       }
 
-      InterlockedIncrement(&mouseData->MouseEnableCount);
+      ExInterlockedIncrementLong(&mouseData->MouseEnableCount, &mouseData->MouseEnableLock);
       break;
 
     case IOCTL_INTERNAL_MOUSE_DISABLE:
@@ -530,7 +474,7 @@ HvMouseDispatchInternalDeviceControl(
         break;
       }
 
-      InterlockedDecrement(&mouseData->MouseEnableCount);
+      ExInterlockedDecrementLong(&mouseData->MouseEnableCount, &mouseData->MouseEnableLock);
       break;
 
     case IOCTL_MOUSE_QUERY_ATTRIBUTES:
@@ -575,12 +519,16 @@ DriverEntry(
   NTSTATUS        ntStatus;
 
   //
+  // Get the debug level.
+  //
+  gDebugLevel = HvGetDebugLevel(RegistryPath);
+
+  //
   // Ensure the driver is running on Hyper-V.
   //
   ntStatus = HvDetectHyperV();
   if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint((PHV_MOUSE_DATA) NULL, HV_MOUSE_DBG_ALL, "System is not Hyper-V (0x%X)",
-      ntStatus);
+    HvDebugPrint(0, "System is not Hyper-V (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -589,8 +537,7 @@ DriverEntry(
   //
   ntStatus = HvVmbusGetDeviceObject(&vmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint((PHV_MOUSE_DATA) NULL, HV_MOUSE_DBG_ALL, "Failed to get VMBus (0x%X)",
-      ntStatus);
+    HvDebugPrint(0, "Failed to get VMBus (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -599,23 +546,13 @@ DriverEntry(
   //
   ntStatus = HvAllocateBuffer(sizeof (*mouseData), &mouseData, NULL);
   if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint((PHV_MOUSE_DATA) NULL, HV_MOUSE_DBG_ALL, "Failed to allocate mouse data (0x%X)",
-      ntStatus);
+    HvDebugPrint(0, "Failed to allocate mouse data (0x%X)", ntStatus);
     return ntStatus;
   }
   mouseData->DriverObject       = DriverObject;
   mouseData->VmbusDeviceObject  = vmbusDeviceObject;
 
-  //
-  // Get parameters.
-  //
-  ntStatus = HvpMouseQueryParameters(mouseData, RegistryPath);
-  if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_ALL, "Failed to get mouse parameters (0x%X)",
-      ntStatus);
-    HvFreeBuffer(mouseData, NULL);
-    return ntStatus;
-  }
+  KeInitializeSpinLock(&mouseData->MouseEnableLock);
 
   //
   // Locate Hyper-V mouse channel.
@@ -628,8 +565,7 @@ DriverEntry(
     &mouseData->ChannelHandle
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_ALL, "Failed to get mouse VMBus channel (0x%X)",
-      ntStatus);
+    HvDebugPrint(0, "Failed to get mouse VMBus channel (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -649,11 +585,10 @@ DriverEntry(
   //
   ntStatus = HvpMouseInitialize(mouseData, RegistryPath);
   if (!NT_SUCCESS(ntStatus)) {
-    HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_ALL, "Failed to initialize (0x%X)",
-      ntStatus);
+    HvDebugPrint(0, "Failed to initialize (0x%X)", ntStatus);
     return ntStatus;
   }
 
-  HvMouseDbgPrint(mouseData, HV_MOUSE_DBG_INIT, "Hyper-V mouse driver started");
+  HvDebugPrint(1, "Hyper-V mouse driver started");
   return STATUS_SUCCESS;
 }
