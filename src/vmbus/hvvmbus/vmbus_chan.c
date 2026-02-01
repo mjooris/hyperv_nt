@@ -356,16 +356,19 @@ HvVmbusChannelCreateGpadl(
     HvChanDebugPrint(channelData, 0, "Timed out waiting for VMBus GPADL creation response");
     HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
     HvFreeBuffer(gpadlData, NULL);
-    return STATUS_TIMEOUT;
+    return STATUS_IO_DEVICE_ERROR;
   }
 
-  HvChanDebugPrint(channelData, 1, "GPADL creation result: 0x%X", channelData->CreateGpadlResponseResult);
-  if ((channelData->CreateGpadlResponseResult != HV_RESULT_OK) || (channelData->CreateGpadlResponseGpadlId != createGpadlMsg->GpadlId)) {
+  if ((channelData->CreateGpadlResponseResult != HV_RESULT_OK) || (channelData->CreateGpadlResponseGpadlId != gpadlData->Id)) {
+    HvChanDebugPrint(channelData, 0, "Failed to create GPADL with result: 0x%X; or ID mismatch: 0x%X",
+      channelData->CreateGpadlResponseResult, channelData->CreateGpadlResponseGpadlId);
+
     HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
     HvFreeBuffer(gpadlData, NULL);
     return STATUS_IO_DEVICE_ERROR;
   }
 
+  HvChanDebugPrint(channelData, 1, "Created GPADL ID: 0x%X, length: 0x%X", gpadlData->Id, gpadlData->Length);
   InsertTailList(&channelData->GpadlList, &gpadlData->ListEntry);
 
   *Buffer  = gpadlData->Buffer;
