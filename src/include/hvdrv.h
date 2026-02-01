@@ -11,21 +11,6 @@
 #include "hvdev.h"
 #include "vmbus.h"
 
-//
-// Implemented by each driver.
-//
-extern ULONG gDebugLevel;
-
-#if DBG
-#define HvDebugPrint(level, fmt, ...) { \
-  if (level <= gDebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
-}
-#define HvDbgPrint(fmt, ...) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
-#else
-#define HvDebugPrint(level, fmt, ...)
-#define HvDbgPrint(fmt, ...)
-#endif
-
 #ifdef HVVMBUS_EXPORT_API
 #define HYPERV_API __declspec(dllexport)
 #else
@@ -44,14 +29,6 @@ typedef PVOID HV_HANDLE, *PHV_HANDLE;
 // VMBus channel event callback.
 //
 typedef void (*PHVCHANNEL_CALLBACK)(HV_HANDLE ChannelHandle, PVOID Context);
-
-//
-// VMBus channel debug levels.
-//
-#define HVCHANNEL_DEBUG_MGMT      BIT0
-#define HVCHANNEL_DEBUG_GPADL     BIT1
-#define HVCHANNEL_DEBUG_MSG       BIT2
-#define HVCHANNEL_DEBUG_MSG_WRAP  BIT3
 
 //
 // Hyper-V event wrapper.
@@ -78,11 +55,14 @@ typedef struct {
 
 /// @brief Gets the debug level from the registry.
 /// @param RegistryPath The registry path for the driver.
+/// @param ValueName The optional name of the value containing the debug level.
+///                  If NULL the value 'DebugLevel' will be queried.
 /// @return The debug level if one was found; otherwise 0.
 HYPERV_API
 ULONG
 HvGetDebugLevel(
-  IN PUNICODE_STRING  RegistryPath
+  IN PUNICODE_STRING  RegistryPath,
+  IN PWSTR            ValueName OPTIONAL
   );
 
 /// @brief Checks the current platform for Hyper-V presence.

@@ -7,12 +7,11 @@
 
 #include "hvmouse.h"
 
-static HV_GUID mVmbusMouseId = VMBUS_ID_MOUSE;
+#if DBG
+ULONG gMouseDebugLevel = 0;
+#endif
 
-//
-// Debug print level.
-//
-ULONG gDebugLevel = 0;
+static HV_GUID mVmbusMouseId = VMBUS_ID_MOUSE;
 
 VOID
 HvpMouseChannelCallback(
@@ -518,10 +517,12 @@ DriverEntry(
   PHV_MOUSE_DATA  mouseData;
   NTSTATUS        ntStatus;
 
+#if DBG
   //
   // Get the debug level.
   //
-  gDebugLevel = HvGetDebugLevel(RegistryPath);
+  gMouseDebugLevel = HvGetDebugLevel(RegistryPath, NULL);
+#endif
 
   //
   // Ensure the driver is running on Hyper-V.

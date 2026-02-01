@@ -92,7 +92,7 @@ HvVmbusChannelOpen(
   channelData = (PHVCHANNEL_DATA) ChannelHandle;
 
   // TODO: Must be below DISPATCH_LEVEL.
-  HvDbgPrint("Current IRQL: %u", KeGetCurrentIrql());
+  HvDebugPrint(1, "Current IRQL: %u", KeGetCurrentIrql());
   if (KeGetCurrentIrql() >= DISPATCH_LEVEL) {
     return STATUS_INVALID_DEVICE_STATE;
   }
@@ -117,8 +117,8 @@ HvVmbusChannelOpen(
   //
   ringBufferLength = TxRingLength + RxRingLength + (PAGE_SIZE * 2);
 
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MGMT, "Flags: 0x%X", channelData->Flags);
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MGMT, "TX: 0x%X, RX: 0x%X, total ring: 0x%X", TxRingLength, RxRingLength, ringBufferLength);
+  HvChanDebugPrint(channelData, 1, "Flags: 0x%X", channelData->Flags);
+  HvChanDebugPrint(channelData, 1, "TX: 0x%X, RX: 0x%X, total ring: 0x%X", TxRingLength, RxRingLength, ringBufferLength);
 
   ntStatus = HvVmbusChannelCreateGpadl(ChannelHandle, ringBufferLength, &ringBuffer, &ringBufferGpadlId);
   if (!NT_SUCCESS(ntStatus)) {
@@ -160,7 +160,7 @@ HvVmbusChannelOpen(
   HvResetEvent(&channelData->OpenResponseEvent);
   ntStatus = HvpVmbusSendMessage(vmbusData, (PVMBUS_MESSAGE) &openChannelMsg);
   if (!NT_SUCCESS(ntStatus)) {
-    HvChanDbgPrint(channelData, 0, "Failed to open channel");
+    HvChanDebugPrint(channelData, 0, "Failed to open channel");
     return ntStatus;
   }
 
@@ -169,11 +169,11 @@ HvVmbusChannelOpen(
   // If the channel is open, unmask RX interrupts and start processing data.
   //
   if (!HvWaitEvent(&channelData->OpenResponseEvent, VMBUS_TIMEOUT)) {
-    HvDbgPrint("Timed out waiting for VMBus open channel response");
+    HvChanDebugPrint(channelData, 0, "Timed out waiting for VMBus open channel response");
     return STATUS_TIMEOUT;
   }
 
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MGMT, "Open result: 0x%X", channelData->OpenResponseResult);
+  HvChanDebugPrint(channelData, 1, "Open result: 0x%X", channelData->OpenResponseResult);
   if ((channelData->OpenResponseResult != HV_RESULT_OK) || (channelData->OpenResponseOpenId != openChannelMsg.OpenId)) {
     return STATUS_IO_DEVICE_ERROR;
   }
@@ -243,7 +243,7 @@ HvVmbusChannelCreateGpadl(
 
   // TODO: handle multi-MDL.
   if (gpadlData->Mdl->Next != NULL) {
-    HvChanDbgPrint(channelData, 0, "MultiMDL not supported yet");
+    HvChanDebugPrint(channelData, 0, "MultiMDL not supported yet");
     return STATUS_INVALID_PARAMETER;
   }
 
@@ -268,7 +268,7 @@ HvVmbusChannelCreateGpadl(
   // For larger requests, a creation message + one or more additional messages are needed.
   //
   multipleMessages = pageCount > VMBUS_MESSAGE_CREATE_GPADL_MAX_PFNS;
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_GPADL, "GPADL ID: 0x%X, buffer: 0x%X, %u pages, multi: %u",
+  HvChanDebugPrint(channelData, 1, "GPADL ID: 0x%X, buffer: 0x%X, %u pages, multi: %u",
     gpadlData->Id, gpadlData->Buffer, pageCount, multipleMessages);
 
   //
@@ -343,7 +343,7 @@ HvVmbusChannelCreateGpadl(
       }
 
       pagesRemaining -= pageMsgCount;
-      HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_GPADL, "Sent %u pages for GPADL ID 0x%X, %u remaining", pageMsgCount, gpadlData->Id, pagesRemaining);
+      HvChanDebugPrint(channelData, 2, "Sent %u pages for GPADL ID 0x%X, %u remaining", pageMsgCount, gpadlData->Id, pagesRemaining);
     }
   }
 
@@ -353,13 +353,13 @@ HvVmbusChannelCreateGpadl(
   // Wait for the creation response to be received.
   //
   if (!HvWaitEvent(&channelData->CreateGpadlResponseEvent, VMBUS_TIMEOUT)) {
-    HvDbgPrint("Timed out waiting for VMBus GPADL creation response");
+    HvChanDebugPrint(channelData, 0, "Timed out waiting for VMBus GPADL creation response");
     HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
     HvFreeBuffer(gpadlData, NULL);
     return STATUS_TIMEOUT;
   }
 
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_GPADL, "GPADL creation result: 0x%X", channelData->CreateGpadlResponseResult);
+  HvChanDebugPrint(channelData, 1, "GPADL creation result: 0x%X", channelData->CreateGpadlResponseResult);
   if ((channelData->CreateGpadlResponseResult != HV_RESULT_OK) || (channelData->CreateGpadlResponseGpadlId != createGpadlMsg->GpadlId)) {
     HvFreeBuffer(gpadlData->Buffer, gpadlData->Mdl);
     HvFreeBuffer(gpadlData, NULL);
@@ -453,7 +453,7 @@ HvVmbusChannelReadPacket(
   }
   pktDataLength = pktTotalLength - pktHeaderLength;
 
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "Packet type %u, hdr len: 0x%X, tot len: 0x%X",
+  HvChanDebugPrint(channelData, 3, "Packet type %u, hdr len: 0x%X, tot len: 0x%X",
     pktHeaderPtr->Type, pktHeaderLength, pktTotalLength);
 
   //
@@ -485,7 +485,7 @@ HvVmbusChannelReadPacket(
   }
 
   readIndexNew = channelData->RxRing->ReadIndex;
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "Current RX read index: 0x%X, RX write index: 0x%X",
+  HvChanDebugPrint(channelData, 3, "Current RX read index: 0x%X, RX write index: 0x%X",
     channelData->RxRing->ReadIndex, channelData->RxRing->WriteIndex);
 
   if ((Header != NULL) & (pktHeaderLength > sizeof (*pktHeaderPtr))) {
@@ -499,8 +499,9 @@ HvVmbusChannelReadPacket(
   //
   // Update the read index.
   //
-  InterlockedExchange((PLONG) &channelData->RxRing->ReadIndex, (LONG) readIndexNew);
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "New RX read index: 0x%X, RX write index: 0x%X",
+  channelData->RxRing->ReadIndex = readIndexNew;
+ // InterlockedExchange((PLONG) &channelData->RxRing->ReadIndex, (LONG) readIndexNew);
+  HvChanDebugPrint(channelData, 3, "New RX read index: 0x%X, RX write index: 0x%X",
     channelData->RxRing->ReadIndex, channelData->RxRing->WriteIndex);
 
   //
@@ -547,7 +548,7 @@ HvVmbusChannelWritePacket(
   pktHeader.HeaderLength           = (USHORT) (pktHeaderLength >> VMBUS_PACKET_SIZE_SHIFT);
   pktHeader.TotalLength            = (USHORT) (pktTotalLengthAligned >> VMBUS_PACKET_SIZE_SHIFT);
 
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "Packet type %u, flags 0x%X, hdr len 0x%X, total len 0x%X",
+  HvChanDebugPrint(channelData, 3, "Packet type %u, flags 0x%X, hdr len 0x%X, total len 0x%X",
     pktHeader.Type, pktHeader.Flags, pktHeaderLength, pktTotalLength);
 
   //
@@ -556,7 +557,7 @@ HvVmbusChannelWritePacket(
   KeAcquireSpinLock(&channelData->TxRingLock, &irql);
   
   writeIndex = channelData->TxRing->WriteIndex;
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "Current TX read index: 0x%X, TX write index: 0x%X",
+  HvChanDebugPrint(channelData, 3, "Current TX read index: 0x%X, TX write index: 0x%X",
     channelData->TxRing->ReadIndex, writeIndex);
 
   //
@@ -581,8 +582,9 @@ HvVmbusChannelWritePacket(
   writeIndexNew = HvpVmbusChannelWriteTxRing(channelData, writeIndexNew, &writeIndexNewShifted, sizeof (writeIndexNewShifted));
 
   MemoryBarrier();
-  InterlockedExchange((PLONG) &channelData->TxRing->WriteIndex, (LONG) writeIndexNew);
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X",
+  channelData->TxRing->WriteIndex = writeIndexNew;
+  //InterlockedExchange((PLONG) &channelData->TxRing->WriteIndex, (LONG) writeIndexNew);
+  HvChanDebugPrint(channelData, 3, "New TX read index: 0x%X, TX write index: 0x%X",
     channelData->TxRing->ReadIndex, channelData->TxRing->WriteIndex);
 
   //
@@ -651,7 +653,7 @@ HvVmbusChannelWriteGpaPacket(
   pkt.Header.TransactionId.QuadPart = TransactionId;
   pkt.GpaCount                      = gpaCount;
 
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "GPA packet hdr len 0x%X, total len 0x%X, %u GPAs",
+  HvChanDebugPrint(channelData, 3, "GPA packet hdr len 0x%X, total len 0x%X, %u GPAs",
     pktHeaderLength, pktTotalLength, gpaCount);
 
   //
@@ -660,7 +662,7 @@ HvVmbusChannelWriteGpaPacket(
   KeAcquireSpinLock(&channelData->TxRingLock, &irql);
   
   writeIndex = channelData->TxRing->WriteIndex;
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "Current TX read index: 0x%X, TX write index: 0x%X",
+  HvChanDebugPrint(channelData, 3, "Current TX read index: 0x%X, TX write index: 0x%X",
     channelData->TxRing->ReadIndex, writeIndex);
 
   //
@@ -689,7 +691,7 @@ HvVmbusChannelWriteGpaPacket(
       vmbusGpa.Length = (mdlLength < PAGE_SIZE) ? mdlLength : PAGE_SIZE;
       vmbusGpa.Pfn = *pfnPtr;
 
-      HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "PFN 0x%X, offset: 0x%X, length: 0x%X",
+      HvChanDebugPrint(channelData, 3, "PFN 0x%X, offset: 0x%X, length: 0x%X",
         (ULONG) vmbusGpa.Pfn, vmbusGpa.Offset, vmbusGpa.Length);
       writeIndexNew = HvpVmbusChannelWriteTxRing(channelData, writeIndexNew, &vmbusGpa, sizeof (vmbusGpa));
 
@@ -705,8 +707,10 @@ HvVmbusChannelWriteGpaPacket(
   writeIndexNew = HvpVmbusChannelZeroTxRing(channelData, writeIndexNew, pktTotalLengthAligned - pktTotalLength);
   writeIndexNew = HvpVmbusChannelWriteTxRing(channelData, writeIndexNew, &writeIndexNewShifted, sizeof (writeIndexNewShifted));
 
-  InterlockedExchange((PLONG) &channelData->TxRing->WriteIndex, (LONG) writeIndexNew);
-  HvChanDbgPrint(channelData, HVCHANNEL_DEBUG_MSG, "New TX read index: 0x%X, TX write index: 0x%X, imask: 0x%X",
+  MemoryBarrier();
+  channelData->TxRing->WriteIndex = writeIndexNew;
+ // InterlockedExchange((PLONG) &channelData->TxRing->WriteIndex, (LONG) writeIndexNew);
+  HvChanDebugPrint(channelData, 3, "New TX read index: 0x%X, TX write index: 0x%X, imask: 0x%X",
     channelData->TxRing->ReadIndex, channelData->TxRing->WriteIndex, channelData->TxRing->InterruptMask);
 
   //
@@ -715,6 +719,8 @@ HvVmbusChannelWriteGpaPacket(
   // It does not need notification if the buffer already has some amount of data, and we are just adding more.
   //
   KeReleaseSpinLock(&channelData->TxRingLock, irql);
+
+  MemoryBarrier();
   if ((channelData->TxRing->InterruptMask == 0) && (writeIndex == channelData->TxRing->ReadIndex)) {
     channelData->TxRing->GuestToHostInterruptCount++;
     HvpVmbusChannelSignal(channelData);

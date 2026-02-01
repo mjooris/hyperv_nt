@@ -32,17 +32,17 @@ HvpVmbusChannelOfferDpc(
 {
   PHVCHANNEL_DATA channelData;
 
-  HvDbgPrint("New VMBus channel %u type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvDebugPrint(1, "New VMBus channel %u type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     ChannelOfferMsg->ChannelId, ChannelOfferMsg->ChannelType.Data1, ChannelOfferMsg->ChannelType.Data2, ChannelOfferMsg->ChannelType.Data3,
     ChannelOfferMsg->ChannelType.Data4[0], ChannelOfferMsg->ChannelType.Data4[1], ChannelOfferMsg->ChannelType.Data4[2], ChannelOfferMsg->ChannelType.Data4[3],
     ChannelOfferMsg->ChannelType.Data4[4], ChannelOfferMsg->ChannelType.Data4[5], ChannelOfferMsg->ChannelType.Data4[6], ChannelOfferMsg->ChannelType.Data4[7]
   );
-  HvDbgPrint("  instance ID: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvDebugPrint(1, "  instance ID: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     ChannelOfferMsg->InstanceId.Data1, ChannelOfferMsg->InstanceId.Data2, ChannelOfferMsg->InstanceId.Data3,
     ChannelOfferMsg->InstanceId.Data4[0], ChannelOfferMsg->InstanceId.Data4[1], ChannelOfferMsg->InstanceId.Data4[2], ChannelOfferMsg->InstanceId.Data4[3],
     ChannelOfferMsg->InstanceId.Data4[4], ChannelOfferMsg->InstanceId.Data4[5], ChannelOfferMsg->InstanceId.Data4[6], ChannelOfferMsg->InstanceId.Data4[7]
   );
-  HvDbgPrint("  flags: 0x%X, dedicated int: %u, conn ID: %u", ChannelOfferMsg->Flags, ChannelOfferMsg->DedicatedInterrupt, ChannelOfferMsg->ConnectionId);
+  HvDebugPrint(1, "  flags: 0x%X, dedicated int: %u, conn ID: %u", ChannelOfferMsg->Flags, ChannelOfferMsg->DedicatedInterrupt, ChannelOfferMsg->ConnectionId);
 
   // Check if channel is already present. TODO does this need a lock?
   if (VmbusData->ChannelMap[ChannelOfferMsg->ChannelId] != NULL) {
@@ -89,7 +89,7 @@ HvpVmbusChannelOfferDpc(
   VmbusData->ChannelMap[channelData->ChannelId] = channelData;
   KeReleaseSpinLockFromDpcLevel(&VmbusData->ChannelMapLock);
 
-  HvDbgPrint("Added channel %u data at %p", channelData->ChannelId, channelData);
+  HvDebugPrint(1, "Added channel %u data at %p", channelData->ChannelId, channelData);
 }
 
 VOID
@@ -103,7 +103,7 @@ HvpVmbusRescindChannelOfferDpc(
   VMBUS_MESSAGE_FREE_CHANNEL  freeChannelMsg;
   NTSTATUS                    ntStatus;
 
-  HvDbgPrint("Removed VMBus channel %u", RescindChannelOfferMsg->ChannelId);
+  HvDebugPrint(1, "Removed VMBus channel %u", RescindChannelOfferMsg->ChannelId);
 
   KeAcquireSpinLockAtDpcLevel(&VmbusData->ChannelMapLock);
   if (VmbusData->ChannelMap[RescindChannelOfferMsg->ChannelId] == NULL) {
@@ -158,7 +158,7 @@ HvpVmbusChannelStatsDpc(
 {
   LARGE_INTEGER   statsTime;
 
-  HvChanDbgPrint(ChannelData, 0, "TXR: 0x%X TXW: 0x%X TXI: 0x%X RXR: 0x%X RXW: 0x%X RXI: 0x%X",
+  HvChanDebugPrint(ChannelData, 0, "TXR: 0x%X TXW: 0x%X TXI: 0x%X RXR: 0x%X RXW: 0x%X RXI: 0x%X",
     ChannelData->TxRing->ReadIndex, ChannelData->TxRing->WriteIndex, ChannelData->TxRing->InterruptMask,
     ChannelData->RxRing->ReadIndex, ChannelData->RxRing->WriteIndex, ChannelData->RxRing->InterruptMask
   );
@@ -188,7 +188,7 @@ HvpVmbusRequestChannels(
 
   // Wait for request channels response to be received.
   if (!HvWaitEvent(&VmbusData->RequestChannelsEvent, VMBUS_TIMEOUT)) {
-    HvDbgPrint("Timed out waiting for VMBus request channels response");
+    HvDebugPrint(0, "Timed out waiting for VMBus request channels response");
     return STATUS_TIMEOUT;
   }
 
@@ -208,7 +208,7 @@ HvpVmbusChannelSignal(
 
   hypercallStatus = HvpHypercallSignalEvent(ChannelData->VmbusData, ChannelData->ConnectionSignalId);
   if (hypercallStatus != HYPERCALL_STATUS_SUCCESS) {
-    HvChanDbgPrint(ChannelData, 0, "Failed to signal connection ID %u with status 0x%X", ChannelData->ConnectionSignalId, hypercallStatus);
+    HvChanDebugPrint(ChannelData, 0, "Failed to signal connection ID %u with status 0x%X", ChannelData->ConnectionSignalId, hypercallStatus);
   }
 }
 
@@ -226,7 +226,7 @@ HvpVmbusChannelReadRxRing(
   // Copy data from the ring, accounting for wraparound if needed.
   if (Length > (ChannelData->RxRingLength - ReadIndex)) {
     fragmentLength = ChannelData->RxRingLength - ReadIndex;
-    HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG_WRAP, "RX wraparound by %u bytes", fragmentLength);
+    HvChanDebugPrint(ChannelData, 1, "RX wraparound by %u bytes", fragmentLength);
 
     RtlCopyMemory(Buffer, &ChannelData->RxRing->Buffer[ReadIndex], fragmentLength);
     RtlCopyMemory(((PUCHAR) Buffer) + fragmentLength, ChannelData->RxRing->Buffer, Length - fragmentLength);
@@ -250,7 +250,7 @@ HvpVmbusChannelWriteTxRing(
   // Copy data to the ring, accounting for wraparound if needed.
   if (Length > (ChannelData->TxRingLength - WriteIndex)) {
     fragmentLength = ChannelData->TxRingLength - WriteIndex;
-    HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG_WRAP, "TX wraparound by %u bytes", fragmentLength);
+    HvChanDebugPrint(ChannelData, 1, "TX wraparound by %u bytes", fragmentLength);
 
     RtlCopyMemory(&ChannelData->TxRing->Buffer[WriteIndex], Buffer, fragmentLength);
     RtlCopyMemory(ChannelData->TxRing->Buffer, ((PUCHAR) Buffer) + fragmentLength, Length - fragmentLength);
@@ -274,7 +274,7 @@ HvpVmbusChannelZeroTxRing(
   // Zero the ring buffer, accounting for wraparound if needed.
   if (Length > (ChannelData->TxRingLength - WriteIndex)) {
     fragmentLength = ChannelData->TxRingLength - WriteIndex;
-    HvChanDbgPrint(ChannelData, HVCHANNEL_DEBUG_MSG_WRAP, "TX wraparound by %u bytes", fragmentLength);
+    HvChanDebugPrint(ChannelData, 1, "TX wraparound by %u bytes", fragmentLength);
 
     RtlZeroMemory(&ChannelData->TxRing->Buffer[WriteIndex], fragmentLength);
     RtlZeroMemory(ChannelData->TxRing->Buffer, Length - fragmentLength);

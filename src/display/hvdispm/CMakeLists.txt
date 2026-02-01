@@ -2,7 +2,7 @@
 # Hyper-V display miniport driver.
 #
 hyperv_add_driver(hvdispm
-  driver.c
+  display.c
   modes.c
   hvdispm.c
 

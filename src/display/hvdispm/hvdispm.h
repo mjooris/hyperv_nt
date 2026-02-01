@@ -20,6 +20,18 @@
 #include "vmbus.h"
 #include "hyperv_disp.h"
 
+//
+// Debug print function.
+//
+#if DBG
+extern ULONG gDisplayDebugLevel;
+#define HvDebugPrint(level, fmt, ...) { \
+  if (level <= gDisplayDebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
+}
+#else
+#define HvDebugPrint(level, fmt, ...)
+#endif
+
 #define HV_DISPLAY_ADAPTER_NAME   L"Hyper-V Display Adapter"
 #define HV_DISPLAY_CHIP_TYPE      L"Hyper-V Display Adapter"
 #define HV_DISPLAY_DAC_TYPE       L"None"
@@ -87,8 +99,12 @@ typedef struct {
 
   // Current mode index.
   ULONG             CurrentMode;
+
   // Last pointer position.
   VIDEO_POINTER_POSITION        LastPointerPos;
+  // Last pointer visibility.
+  BOOLEAN                       LastPointerVisible;
+  // Cursor shape message.
   PHV_DISP_MSG_SET_CURSOR_SHAPE SetCursorShapeMsg;
 
   // Display refresh timer.
@@ -97,15 +113,6 @@ typedef struct {
 
 extern HV_DISPLAY_MODE gHvDisplayModes[];
 extern ULONG gHvDisplayModeCount;
-
-//
-// Debugging.
-//
-#if DBG
-#define HvDispDbgPrint(level, fmt, ...) { VideoPortDebugPrint(level, __FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
-#else
-#define HvDispDbgPrint(level, fmt, ...)
-#endif
 
 //
 // Hyper-V driver interface functions.

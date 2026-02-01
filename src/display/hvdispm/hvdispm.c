@@ -7,6 +7,10 @@
 
 #include "hvdispm.h"
 
+#if DBG
+ULONG gDisplayDebugLevel = 0;
+#endif
+
 static HV_GUID mVmbusDisplayId = VMBUS_ID_DISPLAY;
 
 VP_STATUS
@@ -30,14 +34,14 @@ HvDispMHwFindAdapter(
 
   hvDispData = (PHV_DISPLAY_DATA) HwDeviceExtension;
 
-  HvDispDbgPrint(2, "Start");
+  HvDebugPrint(2, "Start");
 
   //
   // Get the VMBus device object.
   //
   ntStatus = HvVmbusGetDeviceObject(&hvDispData->VmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to get the VMBus device (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to get the VMBus device (0x%X)", ntStatus);
     return ERROR_DEV_NOT_EXIST;
   }
 
@@ -52,7 +56,7 @@ HvDispMHwFindAdapter(
     &hvDispData->ChannelHandle
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to get the Hyper-V display device (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to get the Hyper-V display device (0x%X)", ntStatus);
     return ERROR_DEV_NOT_EXIST;
   }
 
@@ -76,11 +80,11 @@ HvDispMHwFindAdapter(
     &pciSlot
   );
   if (vpStatus != NO_ERROR) {
-    HvDispDbgPrint(0, "Failed to get PCI device range (0x%X)", vpStatus);
+    HvDebugPrint(0, "Failed to get PCI device range (0x%X)", vpStatus);
     return vpStatus;
   }
 
-  HvDispDbgPrint(1, "Got PCI device 0x%04X:%04X in slot %u, FB: 0x%08X-0x%08X",
+  HvDebugPrint(1, "Got PCI device 0x%04X:%04X in slot %u, FB: 0x%08X-0x%08X",
     pciVendorId, pciDeviceId, pciSlot, pciAccessRange.RangeStart.LowPart,
     pciAccessRange.RangeStart.LowPart + pciAccessRange.RangeLength - 1);
 
@@ -89,7 +93,7 @@ HvDispMHwFindAdapter(
   //
   vpStatus = VideoPortVerifyAccessRanges(HwDeviceExtension, 1, &pciAccessRange);
   if (vpStatus != NO_ERROR) {
-    HvDispDbgPrint(0, "Failed to verify PCI device range (0x%X)", vpStatus);
+    HvDebugPrint(0, "Failed to verify PCI device range (0x%X)", vpStatus);
     return vpStatus;
   }
 
@@ -120,7 +124,7 @@ HvDispMHwFindAdapter(
     pciAccessRange.RangeInIoSpace
   );
   if (hvDispData->FramebufferPtr == NULL) {
-    HvDispDbgPrint(0, "Failed to map framebuffer");
+    HvDebugPrint(0, "Failed to map framebuffer");
     return ERROR_DEV_NOT_EXIST;
   }
 
@@ -156,7 +160,7 @@ HvDispMHwFindAdapter(
   // Ready for initialization, set flag so this function doesn't
   //   get invoked again as there can only be one display adapter.
   //
-  HvDispDbgPrint(2, "Done");
+  HvDebugPrint(2, "Done");
   *Again = 0;
   return NO_ERROR;
 }
@@ -170,7 +174,7 @@ HvDispMHwInitialize(
   ULONG               setCursorShapeMsgLength;
   NTSTATUS            ntStatus;
 
-  HvDispDbgPrint(2, "Start");
+  HvDebugPrint(1, "Initializating Hyper-V display device");
   hvDispData = (PHV_DISPLAY_DATA) HwDeviceExtension;
 
   hvDispData->DisplayReady = FALSE;
@@ -181,14 +185,14 @@ HvDispMHwInitialize(
   hvDispData->PacketBufferLength = HV_DISPLAY_BUFFER_SIZE;
   ntStatus = HvAllocateBuffer(hvDispData->PacketBufferLength, &hvDispData->PacketBuffer, NULL);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to allocate packet buffer (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to allocate packet buffer (0x%X)", ntStatus);
     return FALSE;
   }
 
   setCursorShapeMsgLength = sizeof (*(hvDispData->SetCursorShapeMsg)) + HV_DISP_CURSOR_BUF_MAX_LENGTH;
   ntStatus = HvAllocateBuffer(setCursorShapeMsgLength, &hvDispData->SetCursorShapeMsg, NULL);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to allocate cursor shape message (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to allocate cursor shape message (0x%X)", ntStatus);
     return FALSE;
   }
 
@@ -208,7 +212,7 @@ HvDispMHwInitialize(
     hvDispData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to open VMBus channel (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to open VMBus channel (0x%X)", ntStatus);
     return FALSE;
   }
 
@@ -216,12 +220,12 @@ HvDispMHwInitialize(
   // Send version and VRAM location to Hyper-V.
   //
   if (!HvpDispMSendVersion(hvDispData)) {
-    HvDispDbgPrint(0, "Failed to send version");
+    HvDebugPrint(0, "Failed to send version");
     return FALSE;
   }
 
   if (!HvpDispMSetGraphicsMemory(hvDispData)) {
-    HvDispDbgPrint(0, "Failed to send VRAM location");
+    HvDebugPrint(0, "Failed to send VRAM location");
     return FALSE;
   }
 
@@ -230,7 +234,7 @@ HvDispMHwInitialize(
 
   HvSetTimer(&hvDispData->RefreshTimer, HV_DISPLAY_REFRESH_MS);
 
-  HvDispDbgPrint(2, "Done");
+  HvDebugPrint(1, "Initialized Hyper-V display device");
   return TRUE;
 }
 
@@ -268,7 +272,7 @@ HvDispMHwStartIO(
       if (RequestPacket->OutputBufferLength < length) {
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
-        HvDispDbgPrint(1, "Query available modes: %u, buffer length: 0x%X", gHvDisplayModeCount, length);
+        HvDebugPrint(1, "Query available modes: %u, buffer length: 0x%X", gHvDisplayModeCount, length);
         RequestPacket->StatusBlock->Information = length;
 
         modeInfo = (PVIDEO_MODE_INFORMATION) RequestPacket->OutputBuffer;
@@ -285,7 +289,7 @@ HvDispMHwStartIO(
       if (RequestPacket->OutputBufferLength < sizeof (*numModes)) {
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
-        HvDispDbgPrint(1, "Query available modes count: %u", gHvDisplayModeCount);
+        HvDebugPrint(1, "Query available modes count: %u", gHvDisplayModeCount);
         RequestPacket->StatusBlock->Information = sizeof (*numModes);
 
         numModes = (PVIDEO_NUM_MODES) RequestPacket->OutputBuffer;
@@ -301,7 +305,7 @@ HvDispMHwStartIO(
       if (RequestPacket->OutputBufferLength < sizeof (*modeInfo)) {
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
-        HvDispDbgPrint(1, "Query current mode: %u", hvDispData->CurrentMode);
+        HvDebugPrint(1, "Query current mode: %u", hvDispData->CurrentMode);
         RequestPacket->StatusBlock->Information = sizeof (*modeInfo);
 
         modeInfo = (PVIDEO_MODE_INFORMATION) RequestPacket->OutputBuffer;
@@ -318,7 +322,7 @@ HvDispMHwStartIO(
       } else {
         videoMode = (PVIDEO_MODE) RequestPacket->InputBuffer;
 
-        HvDispDbgPrint(1, "Set new mode: %u, current mode: %u", videoMode->RequestedMode, hvDispData->CurrentMode);
+        HvDebugPrint(1, "Set new mode: %u, current mode: %u", videoMode->RequestedMode, hvDispData->CurrentMode);
         if (videoMode->RequestedMode >= gHvDisplayModeCount) {
           vpStatus = ERROR_INVALID_PARAMETER;
         } else {
@@ -329,14 +333,15 @@ HvDispMHwStartIO(
       break;
 
     case IOCTL_VIDEO_RESET_DEVICE:
-      HvDispDbgPrint(1, "Reset device");
+      HvDebugPrint(1, "Reset device");
       break;
 
     case IOCTL_VIDEO_ENABLE_POINTER:
       //
       // Enable hardware mouse cursor.
       //
-      HvDispDbgPrint(1, "Enable pointer");
+      HvDebugPrint(1, "Enable pointer");
+      hvDispData->LastPointerVisible = TRUE;
       vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, TRUE) ?
         NO_ERROR : ERROR_INVALID_PARAMETER;
       break;
@@ -345,7 +350,8 @@ HvDispMHwStartIO(
       //
       // Disable hardware mouse cursor.
       //
-      HvDispDbgPrint(1, "Disable pointer");
+      HvDebugPrint(1, "Disable pointer");
+      hvDispData->LastPointerVisible = FALSE;
       vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, FALSE) ?
         NO_ERROR : ERROR_INVALID_PARAMETER;
       break;
@@ -358,7 +364,7 @@ HvDispMHwStartIO(
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
         pointerAttr = (PVIDEO_POINTER_ATTRIBUTES) RequestPacket->InputBuffer;
-        HvDispDbgPrint(2, "Set pointer attributes (f: 0x%X, w: %u, h: %u, s: 0x%X, e: 0x%X, c: %u, r: %u)",
+        HvDebugPrint(2, "Set pointer attributes (f: 0x%X, w: %u, h: %u, s: 0x%X, e: 0x%X, c: %u, r: %u)",
           pointerAttr->Flags, pointerAttr->Width, pointerAttr->Height, pointerAttr->WidthInBytes,
           pointerAttr->Enable, pointerAttr->Column, pointerAttr->Row);
 
@@ -366,6 +372,7 @@ HvDispMHwStartIO(
         if (vpStatus == NO_ERROR) {
           hvDispData->LastPointerPos.Column = pointerAttr->Column;
           hvDispData->LastPointerPos.Row    = pointerAttr->Row;
+          hvDispData->LastPointerVisible    = pointerAttr->Enable != 0;
           vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, pointerAttr->Enable != 0) ?
             NO_ERROR : ERROR_INVALID_PARAMETER;
         }
@@ -380,10 +387,11 @@ HvDispMHwStartIO(
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
         pointerPos = (PVIDEO_POINTER_POSITION) RequestPacket->InputBuffer;
-        HvDispDbgPrint(2, "Set pointer position (%u, %u)", pointerPos->Column, pointerPos->Row);
+        HvDebugPrint(2, "Set pointer position (%u, %u)", pointerPos->Column, pointerPos->Row);
 
         hvDispData->LastPointerPos.Column = pointerPos->Column;
         hvDispData->LastPointerPos.Row    = pointerPos->Row;
+        hvDispData->LastPointerVisible    = TRUE;
 
         vpStatus = HvpDispMSetCursorPosition(hvDispData, &hvDispData->LastPointerPos, TRUE) ?
           NO_ERROR : ERROR_INVALID_PARAMETER;
@@ -402,7 +410,7 @@ HvDispMHwStartIO(
         pointerPos = (PVIDEO_POINTER_POSITION) RequestPacket->OutputBuffer;
         pointerPos->Column = hvDispData->LastPointerPos.Column;
         pointerPos->Row    = hvDispData->LastPointerPos.Row;
-        HvDispDbgPrint(1, "Query pointer position (%u, %u)", pointerPos->Column, pointerPos->Row);
+        HvDebugPrint(1, "Query pointer position (%u, %u)", pointerPos->Column, pointerPos->Row);
       }
       break;
 
@@ -421,7 +429,7 @@ HvDispMHwStartIO(
         pointerCaps->MaxHeight        = HV_DISP_CURSOR_MAX_HEIGHT;
         pointerCaps->HWPtrBitmapStart = 0;
         pointerCaps->HWPtrBitmapEnd   = 0;
-        HvDispDbgPrint(1, "Query pointer capabilities (flags: 0x%X, max width: %u, max height: %u)",
+        HvDebugPrint(1, "Query pointer capabilities (flags: 0x%X, max width: %u, max height: %u)",
           pointerCaps->Flags, pointerCaps->MaxWidth, pointerCaps->MaxHeight);
       }
       break;
@@ -434,7 +442,7 @@ HvDispMHwStartIO(
         (RequestPacket->OutputBufferLength < sizeof (*memInfo))) {
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
-        HvDispDbgPrint(1, "Map video memory");
+        HvDebugPrint(1, "Map video memory");
         RequestPacket->StatusBlock->Information = sizeof (*memInfo);
 
         videoMem  = (PVIDEO_MEMORY) RequestPacket->InputBuffer;
@@ -451,7 +459,7 @@ HvDispMHwStartIO(
           &inIoSpace,
           &memInfo->VideoRamBase
         );
-        HvDispDbgPrint(1, "Mapped 0x%08X-0x%08X, status: 0x%X", (ULONG) memInfo->VideoRamBase,
+        HvDebugPrint(1, "Mapped 0x%08X-0x%08X, status: 0x%X", (ULONG) memInfo->VideoRamBase,
           (ULONG) (memInfo->VideoRamBase) + memInfo->VideoRamLength - 1, vpStatus);
 
         memInfo->FrameBufferBase   = memInfo->VideoRamBase;
@@ -463,25 +471,25 @@ HvDispMHwStartIO(
       //
       // Unmap previously mapped framebuffer memory.
       //
-      HvDispDbgPrint(1, "Unmap video memory");
+      HvDebugPrint(1, "Unmap video memory");
       if (RequestPacket->InputBufferLength < sizeof (*videoMem)) {
         vpStatus = ERROR_INSUFFICIENT_BUFFER;
       } else {
         videoMem = (PVIDEO_MEMORY) RequestPacket->InputBuffer;
         vpStatus = VideoPortUnmapMemory(HwDeviceExtension, videoMem->RequestedVirtualAddress, 0);
-        HvDispDbgPrint(1, "Unmapped: 0x%08X, status: 0x%X", videoMem->RequestedVirtualAddress, vpStatus);
+        HvDebugPrint(1, "Unmapped: 0x%08X, status: 0x%X", videoMem->RequestedVirtualAddress, vpStatus);
       }
       break;
 
     default:
-      HvDispDbgPrint(1, "I/O code unsupported: 0x%X", RequestPacket->IoControlCode);
+      HvDebugPrint(1, "I/O code unsupported: 0x%X", RequestPacket->IoControlCode);
       RequestPacket->StatusBlock->Information = 0;
       vpStatus = ERROR_INVALID_FUNCTION;
       break;
   }
 
   if (vpStatus != NO_ERROR) {
-    HvDispDbgPrint(1, "I/O code: 0x%X failed (0x%X)", RequestPacket->IoControlCode, vpStatus);
+    HvDebugPrint(1, "I/O code: 0x%X failed (0x%X)", RequestPacket->IoControlCode, vpStatus);
   }
   RequestPacket->StatusBlock->Status = vpStatus;
   return TRUE;
@@ -499,24 +507,31 @@ HvDispMHwResetHw(
 
 ULONG
 DriverEntry(
-  IN PVOID Context1,
-  IN PVOID Context2
+  IN PDRIVER_OBJECT   DriverObject,
+  IN PUNICODE_STRING  RegistryPath
   )
 {
   VIDEO_HW_INITIALIZATION_DATA  hwInitData;
   ULONG                         initStatus;
   NTSTATUS                      ntStatus;
 
+#if DBG
+  //
+  // Get the debug level.
+  //
+  gDisplayDebugLevel = HvGetDebugLevel(RegistryPath, NULL);
+#endif
+
   //
   // Ensure the driver is running on Hyper-V.
   //
   ntStatus = HvDetectHyperV();
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "System is not Hyper-V (0x%X)", ntStatus);
+    HvDebugPrint(0, "System is not Hyper-V (0x%X)", ntStatus);
     return ERROR_INVALID_PARAMETER;
   }
 
-  HvDispDbgPrint(0, "Starting display driver");
+  HvDebugPrint(0, "Starting display driver");
 
   //
   // Create the initialization data.
@@ -535,9 +550,9 @@ DriverEntry(
   hwInitData.StartingDeviceNumber  = 0;
   hwInitData.HwDeviceExtensionSize = sizeof (HV_DISPLAY_DATA);
 
-  initStatus = VideoPortInitialize(Context1, Context2, &hwInitData, NULL);
+  initStatus = VideoPortInitialize(DriverObject, RegistryPath, &hwInitData, NULL);
   if (initStatus != NO_ERROR) {
-    HvDispDbgPrint(0, "Video miniport initialization failed (0x%X)", initStatus);
+    HvDebugPrint(0, "Video miniport initialization failed (0x%X)", initStatus);
     return initStatus;
   }
 

@@ -15,6 +15,18 @@
 #include "ntcompat.h"
 #include "vmbus.h"
 
+//
+// Debug print function.
+//
+#if DBG
+extern ULONG gVmbusDebugLevel;
+#define HvDebugPrint(level, fmt, ...) { \
+  if (level <= gVmbusDebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
+}
+#else
+#define HvDebugPrint(level, fmt, ...)
+#endif
+
 extern const PHYSICAL_ADDRESS gMaxDmaAddr;
 
 // 20 seconds
@@ -173,20 +185,22 @@ typedef struct _HVVMBUS_DATA {
   VMBUS_VERSION VmbusVersion;
   // Current GPADL ID.
   ULONG         CurrentGpadlId;
+  KSPIN_LOCK    GpadlIdLock;
 
   PHVCHANNEL_DATA       ChannelMap[256];
   // VMBus channel map spinlock.
   KSPIN_LOCK            ChannelMapLock;
 } HVVMBUS_DATA, *PHVVMBUS_DATA;
 
+//
+// Channel debug print function.
+//
 #if DBG
-#define HvChanDbgPrint(channelData, level, fmt, ...) { \
-  if ((level == 0) || (channelData->DebugLevel & level)) { \
-    DbgPrint(__FUNCTION__ "(%u): " fmt "\n", channelData->ChannelId, ##__VA_ARGS__); \
-  } \
+#define HvChanDebugPrint(channelData, level, fmt, ...) { \
+  if (level <= channelData->DebugLevel) { DbgPrint(__FUNCTION__ "(%u): " fmt "\n", channelData->ChannelId, ##__VA_ARGS__); } \
 }
 #else
-#define HvChanDbgPrint(channelData, level, fmt, ...)
+#define HvChanDebugPrint(channelData, level, fmt, ...)
 #endif
 
 //

@@ -55,7 +55,7 @@ HvVmbusGetNextChannel(
     return STATUS_INVALID_DEVICE_REQUEST;
   }
 
-  HvDbgPrint("Start channel ID: %u, matching type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvDebugPrint(1, "Start channel ID: %u, matching type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     *ChannelId, ChannelType->Data1, ChannelType->Data2, ChannelType->Data3,
     ChannelType->Data4[0], ChannelType->Data4[1], ChannelType->Data4[2], ChannelType->Data4[3],
     ChannelType->Data4[4], ChannelType->Data4[5], ChannelType->Data4[6], ChannelType->Data4[7]
@@ -78,7 +78,7 @@ HvVmbusGetNextChannel(
   if (channelData == NULL) {
     return STATUS_NOT_FOUND;
   }
-  HvDbgPrint("Found channel %u data 0x%X", channelData->ChannelId, channelData);
+  HvDebugPrint(1, "Found channel %u data 0x%X", channelData->ChannelId, channelData);
 
   *ChannelHandle = (HV_HANDLE) channelData;
   *ChannelId     = channelData->ChannelId;
@@ -103,12 +103,12 @@ HvVmbusGetChannelInstance(
     return STATUS_INVALID_DEVICE_REQUEST;
   }
 
-  HvDbgPrint("Get channel type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvDebugPrint(1, "Get channel type: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     ChannelType->Data1, ChannelType->Data2, ChannelType->Data3,
     ChannelType->Data4[0], ChannelType->Data4[1], ChannelType->Data4[2], ChannelType->Data4[3],
     ChannelType->Data4[4], ChannelType->Data4[5], ChannelType->Data4[6], ChannelType->Data4[7]
   );
-  HvDbgPrint("Get channel inst: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvDebugPrint(1, "Get channel inst: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     ChannelInstanceId->Data1, ChannelInstanceId->Data2, ChannelInstanceId->Data3,
     ChannelInstanceId->Data4[0], ChannelInstanceId->Data4[1], ChannelInstanceId->Data4[2], ChannelInstanceId->Data4[3],
     ChannelInstanceId->Data4[4], ChannelInstanceId->Data4[5], ChannelInstanceId->Data4[6], ChannelInstanceId->Data4[7]
@@ -132,7 +132,7 @@ HvVmbusGetChannelInstance(
   if (channelData == NULL) {
     return STATUS_NOT_FOUND;
   }
-  HvDbgPrint("Found channel %u data 0x%X", channelData->ChannelId, channelData);
+  HvDebugPrint(1, "Found channel %u data 0x%X", channelData->ChannelId, channelData);
 
   *ChannelHandle = (HV_HANDLE) channelData;
   return STATUS_SUCCESS;

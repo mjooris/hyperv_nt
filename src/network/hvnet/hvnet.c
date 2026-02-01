@@ -10,8 +10,10 @@
 // Constant for NdisAllocateMemory calls.
 NDIS_PHYSICAL_ADDRESS HighestAcceptableMax = NDIS_PHYSICAL_ADDRESS_CONST(-1,-1);
 
-// Static driver data.
-HV_NET_DATA mHvNetData = { 0 };
+//
+// Global driver data.
+//
+HV_NET_DATA gHvNetDriverData = { 0 };
 
 static HV_GUID mVmbusNetworkId = VMBUS_ID_NETWORK;
 
@@ -20,7 +22,7 @@ HvNetNdisHalt(
   IN NDIS_HANDLE MiniportAdapterContext
   )
 {
-  HvDbgPrint("start");
+ // HvDbgPrint("start");
 }
 
 NDIS_STATUS
@@ -34,7 +36,11 @@ HvNetNdisInitialize(
   )
 {
   PNDIS_CONFIGURATION_PARAMETER configParam;
-  NDIS_STRING                   instanceIdStr = HV_NETWORK_CONFIG_INSTANCE_ID;
+
+#if DBG
+  NDIS_STRING           debugLevelStr = NDIS_STRING_CONST("DebugLevel");
+#endif
+  NDIS_STRING           instanceIdStr = HV_NETWORK_CONFIG_INSTANCE_ID;
 
   HV_HANDLE             channelHandle;
   HV_GUID               channelInstanceId;
@@ -44,7 +50,7 @@ HvNetNdisInitialize(
   NDIS_STATUS           ndisStatus;
   NTSTATUS              ntStatus;
 
-  HvDbgPrint("Initializing adapter (adapter: 0x%X, config: 0x%X)", MiniportAdapterHandle, WrapperConfigurationContext);
+  HvDebugPrint(1, "Initializing adapter (adapter: 0x%X, config: 0x%X)", MiniportAdapterHandle, WrapperConfigurationContext);
 
   //
   // Ensure 802.3 is a supported medium, as it is the only supported medium.
@@ -56,20 +62,46 @@ HvNetNdisInitialize(
   }
 
   if (mediumIndex == MediumArraySize) {
-    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL, "Medium not supported");
+    HvDebugPrint(0, "Adapter medium is not supported");
     return NDIS_STATUS_UNSUPPORTED_MEDIA;
   }
   *SelectedMediumIndex = mediumIndex;
+
+  //
+  // Create the adapter data.
+  //
+  ntStatus = HvAllocateBuffer(sizeof (*netAdapterData), &netAdapterData, NULL);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvDebugPrint(0, "Failed to allocate adapter data buffer (0x%X)", ntStatus);
+    return NDIS_STATUS_RESOURCES;
+  }
+  NdisZeroMemory(netAdapterData, sizeof (*netAdapterData));
 
   //
   // Open the NDIS config space.
   //
   NdisOpenConfiguration(&ndisStatus, &configHandle, WrapperConfigurationContext);
   if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL,
-      "Failed to open configuration (0x%X)", ndisStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to open configuration (0x%X)", ndisStatus);
+    HvFreeBuffer(netAdapterData, NULL);
     return ndisStatus;
   }
+
+#if DBG
+  //
+  // Get the debug level from the registry.
+  //
+  NdisReadConfiguration(
+    &ndisStatus,
+    &configParam,
+    configHandle,
+    &debugLevelStr,
+    NdisParameterInteger
+  );
+  if (ndisStatus == NDIS_STATUS_SUCCESS) {
+    netAdapterData->DebugLevel = configParam->ParameterData.IntegerData;
+  }
+#endif
 
   //
   // Get the adapter instance ID from the registry.
@@ -82,8 +114,8 @@ HvNetNdisInitialize(
     NdisParameterString
   );
   if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL,
-      "Failed to read instance ID (0x%X)", ndisStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to read instance ID (0x%X)", ndisStatus);
+    HvFreeBuffer(netAdapterData, NULL);
     return ndisStatus;
   }
 
@@ -93,12 +125,12 @@ HvNetNdisInitialize(
   ntStatus = HvGuidFromUnicodeString(&configParam->ParameterData.StringData, &channelInstanceId);
   NdisCloseConfiguration(configHandle);
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint((PHV_NET_ADAPTER_DATA) NULL, HV_NET_DBG_ALL,
-      "Failed to parse instance ID (0x%X)", ntStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to parse instance ID (0x%X)", ntStatus);
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_ADAPTER_NOT_FOUND;
   }
 
-  HvDbgPrint("Instance ID: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+  HvNetDebugPrint(netAdapterData, 1, "Instance ID: %08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X",
     channelInstanceId.Data1, channelInstanceId.Data2, channelInstanceId.Data3,
     channelInstanceId.Data4[0], channelInstanceId.Data4[1], channelInstanceId.Data4[2], channelInstanceId.Data4[3],
     channelInstanceId.Data4[4], channelInstanceId.Data4[5], channelInstanceId.Data4[6], channelInstanceId.Data4[7]
@@ -108,35 +140,19 @@ HvNetNdisInitialize(
   // Get the Hyper-V network adapter channel handle.
   //
   ntStatus = HvVmbusGetChannelInstance(
-    mHvNetData.VmbusDeviceObject,
+    gHvNetDriverData.VmbusDeviceObject,
     &mVmbusNetworkId,
     &channelInstanceId,
     &channelHandle
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to get channel VMBus network device object (0x%X)", ntStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to get channel VMBus network device object (0x%X)", ntStatus);
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_ADAPTER_NOT_FOUND;
   }
-  HvDbgPrint("Got network adapter on channel %u", HvVmbusChannelGetId(channelHandle));
+  HvNetDebugPrint(netAdapterData, 1, "Got network adapter on channel %u", HvVmbusChannelGetId(channelHandle));
 
-  //
-  // Create the adapter data.
-  //
-  ndisStatus = NdisAllocateMemory(
-    (PVOID*) &netAdapterData,
-    sizeof (*netAdapterData),
-    0,
-    HighestAcceptableMax
-  );
-  if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    HvDbgPrint("Failed to allocate the buffer");
-    return ndisStatus;
-  }
-  NdisZeroMemory(netAdapterData, sizeof (*netAdapterData));
-
-  // TODO enable debug here
-  netAdapterData->DebugLevel = HV_NET_DBG_INIT;
-  HvVmbusChannelSetDebug(channelHandle, HVCHANNEL_DEBUG_MGMT | HVCHANNEL_DEBUG_MSG_WRAP);
+  //HvVmbusChannelSetDebug(channelHandle, HVCHANNEL_DEBUG_MGMT | HVCHANNEL_DEBUG_MSG_WRAP);
 
   //HvVmbusChannelSetStatsDebug(channelHandle, TRUE);
 
@@ -151,8 +167,6 @@ HvNetNdisInitialize(
     NdisInterfaceInternal
   );
 
-  HvDbgPrint("in there");
-
   ndisStatus = NdisMAllocateMapRegisters(
     MiniportAdapterHandle,
     0,
@@ -161,7 +175,8 @@ HvNetNdisInitialize(
     1514
   );
   if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    HvNetDbgPrint(netAdapterData, 0, "Failed to allocate the map registers");
+   // HvNetDbgPrint(netAdapterData, 0, "Failed to allocate the map registers");
+    HvFreeBuffer(netAdapterData, NULL);
     return ndisStatus;
   }
 
@@ -176,6 +191,7 @@ HvNetNdisInitialize(
     NULL
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_RESOURCES;
   }
 
@@ -186,18 +202,13 @@ HvNetNdisInitialize(
     NULL
   );
   if (!NT_SUCCESS(ntStatus)) {
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_RESOURCES;
   }
 
   // Initialize events.
   HvInitializeEvent(&netAdapterData->CompletionInitMsgEvent);
   HvInitializeEvent(&netAdapterData->RndisInitEvent);
-
-  NdisAllocateBufferPool(&ndisStatus, &netAdapterData->RndisPoolHandle, 64);
-  if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    HvDbgPrint("Failed to allocate the rndis buffer pool (0x%X)", ndisStatus);
-    return ndisStatus;
-  }
 
   //
   // Open the network adapter channel.
@@ -210,12 +221,14 @@ HvNetNdisInitialize(
     netAdapterData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to open channel (0x%X)", ntStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to open channel (0x%X)", ntStatus);
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_OPEN_FAILED;
   }
 
   ntStatus = HvpNetSetupAdapter(netAdapterData);
   if (!NT_SUCCESS(ntStatus)) {
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_OPEN_FAILED;
   }
 
@@ -224,6 +237,7 @@ HvNetNdisInitialize(
   //
   ntStatus = HvpNetInitializeRndis(netAdapterData);
   if (!NT_SUCCESS(ntStatus)) {
+    HvFreeBuffer(netAdapterData, NULL);
     return NDIS_STATUS_OPEN_FAILED;
   }
 
@@ -259,7 +273,7 @@ HvNetNdisQueryInformation(
     &netAdapterData->QueryRequest
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_OID, "Failed to allocate OID query request");
+    HvNetDebugPrint(netAdapterData, 0, "Failed to allocate OID query request");
     return NDIS_STATUS_RESOURCES;
   }
 
@@ -287,11 +301,11 @@ HvNetNdisQueryInformation(
   //
   // Send the OID query request to Hyper-V.
   //
-  HvNetDbgPrint(netAdapterData, HV_NET_DBG_OID, "Query OID 0x%X started to buffer: 0x%X, length: 0x%X",
+  HvNetDebugPrint(netAdapterData, 2, "Query OID 0x%X started to buffer: 0x%X, length: 0x%X",
     queryOidMsg->Oid, netAdapterData->InformationBuffer, netAdapterData->InformationBufferLength);
   ntStatus = HvpNetSendRndisControlRequest(netAdapterData, netAdapterData->QueryRequest);
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_OID, "Failed to send OID query request (0x%X)", ntStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to send OID query request (0x%X)", ntStatus);
 
     HvpNetFreeRndisRequest(netAdapterData, netAdapterData->QueryRequest);
     netAdapterData->QueryRequest = NULL;
@@ -311,7 +325,7 @@ HvNetNdisReset(
     )
 
     {
-  HvDbgPrint("start");
+  //HvDbgPrint("start");
   return NDIS_STATUS_SUCCESS;
     }
 
@@ -355,7 +369,7 @@ HvNetNdisSend(
   );
 
   if ((totalPacketLength == 0) || (totalPacketLength > netAdapterData->TxSectionLength)) {
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_ALL, "Invalid packet");
+    HvNetDebugPrint(netAdapterData, 0, "Invalid network packet");
     return NDIS_STATUS_FAILURE;
   }
 
@@ -376,7 +390,7 @@ HvNetNdisSend(
 
   if (txSectionsRemaining == 0) {
     NdisReleaseSpinLock(&netAdapterData->TxSectionLock);
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_ALL, "No more free TX sections");
+    HvNetDebugPrint(netAdapterData, 0, "No more free TX sections");
     return NDIS_STATUS_RESOURCES;
   }
 
@@ -390,7 +404,7 @@ HvNetNdisSend(
   txSectionPtr = &netAdapterData->TxBuffer[netAdapterData->TxSectionLength * txSectionIndex];
 
   totalPacketLengthPadded = (totalPacketLength < 60) ? 60 : totalPacketLength;
-  HvNetDbgPrint(netAdapterData, HV_NET_DBG_TX_PKT, "TX pkt: 0x%X, len: 0x%X (0x%X), flags: 0x%X, TX index: %u",
+  HvNetDebugPrint(netAdapterData, 3, "TX pkt: 0x%X, len: 0x%X (0x%X), flags: 0x%X, TX index: %u",
     ndisCurrentBuffer, totalPacketLength, totalPacketLengthPadded, Flags, txSectionIndex);
 
   //
@@ -445,7 +459,7 @@ HvNetNdisSend(
     transId.QuadPart
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_ALL, "Failed to send packet (0x%X)", ntStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to send packet (0x%X)", ntStatus);
     return NDIS_STATUS_FAILURE;
   }
 
@@ -482,7 +496,7 @@ HvNetNdisSetInformation(
     &netAdapterData->SetRequest
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_ALL, "Failed to allocate OID set request");
+    HvNetDebugPrint(netAdapterData, 0, "Failed to allocate OID set request");
     return NDIS_STATUS_RESOURCES;
   }
 
@@ -514,11 +528,11 @@ HvNetNdisSetInformation(
   //
   // Send the OID query request to Hyper-V.
   //
-  HvNetDbgPrint(netAdapterData, HV_NET_DBG_OID, "Set OID 0x%X started from buffer: 0x%X, length: 0x%X",
+  HvNetDebugPrint(netAdapterData, 2, "Set OID 0x%X started from buffer: 0x%X, length: 0x%X",
     setOidMsg->Oid, netAdapterData->InformationBuffer, netAdapterData->InformationBufferLength);
   ntStatus = HvpNetSendRndisControlRequest(netAdapterData, netAdapterData->SetRequest);
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(netAdapterData, HV_NET_DBG_ALL, "Failed to send OID set request (0x%X)", ntStatus);
+    HvNetDebugPrint(netAdapterData, 0, "Failed to send OID set request (0x%X)", ntStatus);
 
     HvpNetFreeRndisRequest(netAdapterData, netAdapterData->SetRequest);
     netAdapterData->SetRequest = NULL;
@@ -541,7 +555,7 @@ HvNetNdisTransferData(
   IN  UINT          BytesToTransfer
   )
 {
-  HvDbgPrint("start");
+ // HvDbgPrint("start");
   return STATUS_SUCCESS;
 }
 
@@ -561,7 +575,14 @@ DriverEntry(
   NDIS_STATUS                   ndisStatus;
   NTSTATUS                      ntStatus;
 
-  HvDbgPrint("Hyper-V network driver starting");
+#if DBG
+  //
+  // Get the debug level.
+  //
+  gHvNetDriverData.DebugLevel = HvGetDebugLevel(RegistryPath, NULL);
+#endif
+
+  HvDebugPrint(1, "Hyper-V network driver starting");
 
   // Ensure the driver is running on Hyper-V.
   ntStatus = HvDetectHyperV();
@@ -570,14 +591,14 @@ DriverEntry(
   }
 
   // Get VMBus device object.
-  ntStatus = HvVmbusGetDeviceObject(&mHvNetData.VmbusDeviceObject);
+  ntStatus = HvVmbusGetDeviceObject(&gHvNetDriverData.VmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
     return ntStatus;
   }
 
   // Initialize the NDIS wrapper.
-  NdisMInitializeWrapper(&mHvNetData.NdisWrapperHandle, DriverObject, RegistryPath, NULL);
-  HvDbgPrint("NDIS handle 0x%X", mHvNetData.NdisWrapperHandle);
+  NdisMInitializeWrapper(&gHvNetDriverData.NdisWrapperHandle, DriverObject, RegistryPath, NULL);
+  HvDebugPrint(1, "NDIS handle 0x%X", gHvNetDriverData.NdisWrapperHandle);
 
   // Initialize the NDIS miniport charactistics.
   ndisCharactistics.MajorNdisVersion = 3;
@@ -598,15 +619,15 @@ DriverEntry(
 
   // Register the NDIS miniport.
   ndisStatus = NdisMRegisterMiniport(
-    mHvNetData.NdisWrapperHandle,
+    gHvNetDriverData.NdisWrapperHandle,
     &ndisCharactistics,
     sizeof (ndisCharactistics)
   );
   if (ndisStatus != NDIS_STATUS_SUCCESS) {
-    HvDbgPrint("Failed to register the NDIS miniport (0x%X)", ndisStatus);
+    HvDebugPrint(0, "Failed to register the NDIS miniport (0x%X)", ndisStatus);
     return STATUS_UNSUCCESSFUL;
   }
 
-  HvDbgPrint("Hyper-V network driver started");
+  HvDebugPrint(1, "Hyper-V network driver started");
   return STATUS_SUCCESS;
 }

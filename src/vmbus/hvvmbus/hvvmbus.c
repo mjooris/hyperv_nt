@@ -8,6 +8,8 @@
 #include "hvvmbus.h"
 #include "ic/hvic.h"
 
+ULONG gVmbusDebugLevel = 0;
+
 /// @brief Represents the maximum 32-bit DMA address.
 const PHYSICAL_ADDRESS gMaxDmaAddr = { .QuadPart = MAXULONG };
 
@@ -63,7 +65,7 @@ HvVmbusDispatchCreateClose(
   IN PIRP Irp
   )
 {
-  HvDbgPrint("Create/close IRP: 0x%X", Irp);
+  HvDebugPrint(1, "Create/close IRP: 0x%X", Irp);
 
   // Complete request right away.
   Irp->IoStatus.Status = STATUS_SUCCESS;
@@ -89,8 +91,7 @@ HvVmbusDispatchDeviceControl(
   irpSp                     = IoGetCurrentIrpStackLocation(Irp);
   ntStatus                  = STATUS_SUCCESS;
 
-  HvDbgPrint("I/O control code: 0x%X",
-    irpSp->Parameters.DeviceIoControl.IoControlCode);
+  HvDebugPrint(1, "I/O control code: 0x%X", irpSp->Parameters.DeviceIoControl.IoControlCode);
   switch (irpSp->Parameters.DeviceIoControl.IoControlCode) {
     case IOCTL_VMBUS_GET_NEXT_DEV:
       ntStatus = HvpVmbusDispatchIoGetNextDevice(DeviceObject, Irp);
@@ -114,7 +115,14 @@ DriverEntry(
   UNICODE_STRING  win32UnicodeString;
   NTSTATUS        ntStatus;
 
-  HvDbgPrint("Hyper-V VMBus driver starting");
+#if DBG
+  //
+  // Get the debug level.
+  //
+  gVmbusDebugLevel = HvGetDebugLevel(RegistryPath, NULL);
+#endif
+
+  HvDebugPrint(1, "Hyper-V VMBus driver starting");
 
   // Ensure the driver is running on Hyper-V.
   ntStatus = HvDetectHyperV();
@@ -157,7 +165,7 @@ DriverEntry(
     &vmbusData->DeviceObject
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to create device (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to create device (0x%X)", ntStatus);
     return ntStatus;
   }
   vmbusData->DeviceObject->DeviceExtension = vmbusData;
@@ -172,7 +180,7 @@ DriverEntry(
   ntStatus = IoCreateSymbolicLink(&win32UnicodeString, &ntUnicodeString);
   if (!NT_SUCCESS(ntStatus)) {
     IoDeleteDevice(vmbusData->DeviceObject);
-    HvDbgPrint("Failed to create device link (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to create device link (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -190,9 +198,9 @@ DriverEntry(
   //
   ntStatus = HvpIcInitialize(DriverObject, RegistryPath, vmbusData->DeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to initialize integration components (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to initialize integration components (0x%X)", ntStatus);
   }
 
-  HvDbgPrint("Hyper-V VMBus driver started");
+  HvDebugPrint(1, "Hyper-V VMBus driver started");
   return STATUS_SUCCESS;
 }

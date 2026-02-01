@@ -23,7 +23,7 @@ HvpNetRndisProcessQueryCompletion(
   // Ensure an active OID query is in progress.
   //
   if (NetAdapterData->QueryRequest == NULL) {
-    HvNetDbgPrint(NetAdapterData, 0, "Unexpected OID query completion message");
+    HvNetDebugPrint(NetAdapterData, 0, "Unexpected OID query completion message");
     return;
   }
 
@@ -41,7 +41,7 @@ HvpNetRndisProcessQueryCompletion(
     // If not, return error with required length.
     //
     if (informationBufferLength >= QueryCompleteMsg->BufferLength) {
-      HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RNDIS, "buffer len 0x%X, offset 0x%X", QueryCompleteMsg->BufferLength, QueryCompleteMsg->BufferOffset);
+      HvNetDebugPrint(NetAdapterData, 2, "buffer len 0x%X, offset 0x%X", QueryCompleteMsg->BufferLength, QueryCompleteMsg->BufferOffset);
       NdisMoveMemory(
         informationBuffer,
         ((PUCHAR) QueryCompleteMsg) + sizeof (QueryCompleteMsg->Header) + QueryCompleteMsg->BufferOffset,
@@ -54,12 +54,11 @@ HvpNetRndisProcessQueryCompletion(
       *bytesNeeded = QueryCompleteMsg->BufferLength;
       ndisStatus = NDIS_STATUS_INVALID_LENGTH;
 
-      HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Buffer too small (0x%X > 0x%X)",
+      HvNetDebugPrint(NetAdapterData, 0, "Buffer too small (0x%X > 0x%X)",
         informationBufferLength, *bytesNeeded);
     }
   } else {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "RNDIS error status: 0x%X", 
-      QueryCompleteMsg->Status);
+    HvNetDebugPrint(NetAdapterData, 0, "RNDIS error status: 0x%X", QueryCompleteMsg->Status);
 
     switch (QueryCompleteMsg->Status) {
       case NDIS_STATUS_INVALID_OID:
@@ -74,21 +73,21 @@ HvpNetRndisProcessQueryCompletion(
     }
   }
 
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Complete OID query status: 0x%X, buf: 0x%X, written: 0x%X",
+  HvNetDebugPrint(NetAdapterData, 2, "Complete OID query status: 0x%X, buf: 0x%X, written: 0x%X",
     ndisStatus, informationBuffer, *bytesWritten);
 
   PUSHORT ptr = (PUSHORT) informationBuffer;
   if (*bytesWritten >= 2) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Data[0]: 0x%04X", ptr[0]);
+    HvNetDebugPrint(NetAdapterData, 2, "Data[0]: 0x%04X", ptr[0]);
   }
   if (*bytesWritten >= 4) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Data[1]: 0x%04X", ptr[1]);
+    HvNetDebugPrint(NetAdapterData, 2, "Data[1]: 0x%04X", ptr[1]);
   }
   if (*bytesWritten >= 6) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Data[2]: 0x%04X", ptr[2]);
+    HvNetDebugPrint(NetAdapterData, 2, "Data[2]: 0x%04X", ptr[2]);
   }
   if (*bytesWritten >= 8) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Data[3]: 0x%04X", ptr[3]);
+    HvNetDebugPrint(NetAdapterData, 2, "Data[3]: 0x%04X", ptr[3]);
   }
 
   //
@@ -115,7 +114,7 @@ HvpNetRndisProcessSetCompletion(
   // Ensure an active OID query is in progress.
   //
   if (NetAdapterData->SetRequest == NULL) {
-    HvNetDbgPrint(NetAdapterData, 0, "Unexpected OID set completion message");
+    HvNetDebugPrint(NetAdapterData, 0, "Unexpected OID set completion message");
     return;
   }
 
@@ -131,7 +130,7 @@ HvpNetRndisProcessSetCompletion(
     *bytesRead = informationBufferLength;
     ndisStatus = NDIS_STATUS_SUCCESS;
   } else {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "RNDIS error status: 0x%X", 
+    HvNetDebugPrint(NetAdapterData, 0, "RNDIS error status: 0x%X", 
       SetCompleteMsg->Status);
 
     switch (SetCompleteMsg->Status) {
@@ -147,7 +146,7 @@ HvpNetRndisProcessSetCompletion(
     }
   }
 
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_OID, "Complete OID set status: 0x%X, buf: 0x%X, read: 0x%X",
+  HvNetDebugPrint(NetAdapterData, 2, "Complete OID set status: 0x%X, buf: 0x%X, read: 0x%X",
     ndisStatus, informationBuffer, *bytesRead);
 
   //
@@ -164,7 +163,7 @@ HvpNetRndisProcessIndicateStatus(
   IN PRNDIS_MSG_INDICATE    IndicateMsg
   )
 {
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RNDIS, "Indicate status: 0x%X, length: 0x%X",
+  HvNetDebugPrint(NetAdapterData, 1, "Indicate status: 0x%X, length: 0x%X",
     IndicateMsg->Status, IndicateMsg->BufferLength);
 
   //
@@ -204,10 +203,7 @@ HvpNetAllocateRndisRequest(
     return ntStatus;
   }
 
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RNDIS, "Allocated request for message of %u bytes",
-    rndisRequest->MessageLength);
   *Request = rndisRequest;
-
   return STATUS_SUCCESS;
 }
 
@@ -287,9 +283,8 @@ HvpNetInitializeRndis(
     return STATUS_TIMEOUT;
   }
 
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RNDIS, "RNDIS initialization completed, status: 0x%X",
+  HvNetDebugPrint(NetAdapterData, 1, "RNDIS initialization completed, status: 0x%X",
     NetAdapterData->RndisInitMsg.Status);
-
 
   return STATUS_SUCCESS;
 }

@@ -8,6 +8,13 @@
 #ifndef _MINIPORT_COMPAT_
 #define _MINIPORT_COMPAT_
 
+ULONG
+_cdecl
+DbgPrint(
+    PCH Format,
+    ...
+    );
+
 typedef LONG NTSTATUS;
 #define NT_SUCCESS(Status) ((NTSTATUS)(Status) >= 0)
 #define STATUS_NOT_FOUND                 ((NTSTATUS)0xC0000225L)
@@ -15,7 +22,7 @@ typedef LONG NTSTATUS;
 typedef struct _LIST_ENTRY {
    struct _LIST_ENTRY * volatile Flink;
    struct _LIST_ENTRY * volatile Blink;
-} LIST_ENTRY, *PLIST_ENTRY, *RESTRICTED_POINTER PRLIST_ENTRY;
+} LIST_ENTRY, *PLIST_ENTRY;
 
 typedef struct _DISPATCHER_HEADER {
     UCHAR Type;
@@ -31,7 +38,7 @@ typedef struct _DISPATCHER_HEADER {
 //
 typedef struct _KEVENT {
     DISPATCHER_HEADER Header;
-} KEVENT, *PKEVENT, *RESTRICTED_POINTER PRKEVENT;
+} KEVENT, *PKEVENT;
 
 typedef struct _KTIMER {
     DISPATCHER_HEADER Header;
@@ -39,13 +46,15 @@ typedef struct _KTIMER {
     LIST_ENTRY TimerListEntry;
     struct _KDPC *Dpc;
     BOOLEAN Inserted;
-} KTIMER, *PKTIMER, *RESTRICTED_POINTER PRKTIMER;
+} KTIMER, *PKTIMER;
 
 typedef struct _MDL *PMDL;
 
 typedef struct _DEVICE_OBJECT *PDEVICE_OBJECT; 
 
 typedef struct _UNICODE_STRING *PUNICODE_STRING;
+
+typedef struct _DRIVER_OBJECT *PDRIVER_OBJECT;
 
 //
 // DPC routine

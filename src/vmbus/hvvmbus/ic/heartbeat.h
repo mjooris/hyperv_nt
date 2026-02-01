@@ -20,8 +20,6 @@ typedef struct {
   PDEVICE_OBJECT  VmbusDeviceObject;
   // VMBus channel handle.
   HV_HANDLE       ChannelHandle;
-  // Debug enabled.
-  BOOLEAN         DebugPrint;
 
   // Packet buffer.
   PVOID           PacketBuffer;
@@ -31,14 +29,6 @@ typedef struct {
   // Current message version.
   VMBUS_VERSION   MessageVersion;
 } HV_HEARTBEAT_DATA, *PHV_HEARTBEAT_DATA;
-
-#if DBG
-#define HvHeartbeatDbgPrint(heartbeatData, fmt, ...) { \
-  if (heartbeatData->DebugPrint) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
-}
-#else
-#define HvHeartbeatDbgPrint(heartbeatData, fmt, ...)
-#endif
 
 /// @brief Callback function invoked when new heartbeat packets get received.
 /// @param ChannelHandle The VMBus channel handle.

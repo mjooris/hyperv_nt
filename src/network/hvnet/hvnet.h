@@ -59,9 +59,6 @@ typedef struct {
   // NDIS miniport adapter handle.
   NDIS_HANDLE     MiniportAdapterHandle;
 
-  // NDIS RNDIS request pool.
-  NDIS_HANDLE     RndisPoolHandle;
-
   // Packet header buffer.
   PVOID           PacketHeaderBuffer;
   // Packet header buffer length.
@@ -139,25 +136,27 @@ typedef struct {
 
   // NDIS miniport wrapper handle.
   NDIS_HANDLE       NdisWrapperHandle;
+
+  // Debug level.
+  ULONG             DebugLevel;
 } HV_NET_DATA, *PHV_NET_DATA;
 
-extern HV_NET_DATA mHvNetData;
+extern HV_NET_DATA            gHvNetDriverData;
 extern NDIS_PHYSICAL_ADDRESS HighestAcceptableMax;
 
-#define HV_NET_DBG_ALL        0
-#define HV_NET_DBG_TX_PKT     BIT0
-#define HV_NET_DBG_RX_PKT     BIT1
-#define HV_NET_DBG_INIT       BIT2
-#define HV_NET_DBG_VMBUS      BIT3
-#define HV_NET_DBG_OID        BIT4
-#define HV_NET_DBG_RNDIS      BIT5
-
+//
+// Debug print functions.
+//
 #if DBG
-#define HvNetDbgPrint(netAdapterData, level, fmt, ...) { \
-  if ((level == HV_NET_DBG_ALL) || ((netAdapterData)->DebugLevel & level)) { HvDbgPrint(fmt, ##__VA_ARGS__) } \
+#define HvDebugPrint(level, fmt, ...) { \
+  if (level <= gHvNetDriverData.DebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
+}
+#define HvNetDebugPrint(netData, level, fmt, ...) { \
+  if (level <= netData->DebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
 }
 #else
-#define HvNetDbgPrint(netAdapterData, level, fmt, ...)
+#define HvDebugPrint(level, fmt, ...)
+#define HvNetDebugPrint(netData, level, fmt, ...)
 #endif
 
 //

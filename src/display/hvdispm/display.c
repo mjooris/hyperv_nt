@@ -10,7 +10,7 @@
 VOID
 HvpDispMChannelCallback(
   IN HV_HANDLE        ChannelHandle,
-  IN PHV_DISPLAY_DATA HvDispData
+  IN PHV_DISPLAY_DATA DispData
   )
 {
   VMBUS_PACKET_HEADER pktHeader;
@@ -19,7 +19,7 @@ HvpDispMChannelCallback(
   ULONG               messageLength;
   NTSTATUS            ntStatus;
 
-  message = HvDispData->PacketBuffer;
+  message = DispData->PacketBuffer;
 
   //
   // Handle pending packets.
@@ -29,7 +29,7 @@ HvpDispMChannelCallback(
     // Read the packet.
     //
     pktHeaderLength = sizeof (pktHeader);
-    messageLength = HvDispData->PacketBufferLength;
+    messageLength = DispData->PacketBufferLength;
     ntStatus = HvVmbusChannelReadPacket(
       ChannelHandle,
       &pktHeader,
@@ -47,51 +47,60 @@ HvpDispMChannelCallback(
     // Validate new message.
     //
     if (message->Header.Pipe.Type != HvDispPipeMsgTypeData) {
-      HvDispDbgPrint(0, "Invalid pipe message type %u received", message->Header.Pipe.Type);
+      HvDebugPrint(0, "Invalid pipe message type %u received", message->Header.Pipe.Type);
       continue;
     }
     if (message->Header.Pipe.Length < message->Header.Length) {
-      HvDispDbgPrint(0, "Invalid pipe message length 0x%X received", message->Header.Pipe.Length);
+      HvDebugPrint(0, "Invalid pipe message length 0x%X received", message->Header.Pipe.Length);
       continue;
     }
 
-    HvDispDbgPrint(1, "Received new message type: %u, length: 0x%X", message->Header.Type, message->Header.Length);
+    HvDebugPrint(1, "Received new message type: %u, length: 0x%X", message->Header.Type, message->Header.Length);
     switch (message->Header.Type) {
       case HvDispMsgTypeVersionResponse:
-        HvDispDbgPrint(1, "Host version: %u.%u, outputs: %u, accepted: %u",
+        HvDebugPrint(1, "Host version: %u.%u, outputs: %u, accepted: %u",
           GET_VMBUS_VERSION_MAJOR(message->VersionResponse.Version),
           GET_VMBUS_VERSION_MINOR(message->VersionResponse.Version),
           message->VersionResponse.MaxDisplayOutputs, message->VersionResponse.Accepted);
 
-        HvDispData->VersionAccepted = message->VersionResponse.Accepted != 0;
-        HvSetEvent(&HvDispData->VersionEvent);
+        DispData->VersionAccepted = message->VersionResponse.Accepted != 0;
+        HvSetEvent(&DispData->VersionEvent);
         break;
 
       case HvDispMsgTypeSetVramLocationResponse:
-        HvDispData->VramAccepted = (
-          (message->SetVramLocationResponse.Context.LowPart == HvDispData->FramebufferAddress.LowPart) &&
-          (message->SetVramLocationResponse.Context.HighPart == HvDispData->FramebufferAddress.HighPart)
+        DispData->VramAccepted = (
+          (message->SetVramLocationResponse.Context.LowPart == DispData->FramebufferAddress.LowPart) &&
+          (message->SetVramLocationResponse.Context.HighPart == DispData->FramebufferAddress.HighPart)
         );
-        HvSetEvent(&HvDispData->VramEvent);
+        HvSetEvent(&DispData->VramEvent);
         break;
 
       case HvDispMsgTypeSetResolutionResponse:
         break;
 
       case HvDispMsgTypeFeatureChange:
-        HvDispDbgPrint(1, "Feature change (data: %u curPos: %u curShp: %u res: %u)",
+        HvDebugPrint(1, "Feature change (data: %u curPos: %u curShp: %u res: %u)",
           message->FeatureChange.ScreenUpdateRequested, message->FeatureChange.CursorPositionRequested,
           message->FeatureChange.CursorShapeRequested, message->FeatureChange.ScreenResolutionRequested);
 
-        if (HvDispData->DisplayReady) {
+        if (DispData->DisplayReady) {
+          if (message->FeatureChange.ScreenUpdateRequested) {
+           // hvpdispscre
+          }
+          if (message->FeatureChange.CursorPositionRequested) {
+            HvpDispMSetCursorPosition(DispData, &DispData->LastPointerPos, DispData->LastPointerVisible);
+          }
+          if (message->FeatureChange.CursorShapeRequested) {
+            HvpDispMSetCursorShape(DispData, NULL);
+          }
           if (message->FeatureChange.ScreenResolutionRequested) {
-            HvpDispMSetScreenResolution(HvDispData, 2);
+            HvpDispMSetScreenResolution(DispData, DispData->CurrentMode);
           }
         }
         break;
 
       default:
-        HvDispDbgPrint(0, "Invalid message type %u received", message->Header.Type);
+        HvDebugPrint(0, "Invalid message type %u received", message->Header.Type);
         break;
     }
   }
@@ -150,7 +159,7 @@ HvpDispMSendVersion(
   versionMsg.Header.Pipe.Type   = HvDispPipeMsgTypeData;
   versionMsg.Header.Pipe.Length = versionMsg.Header.Length;
 
-  HvDispDbgPrint(1, "Sending display version: %u.%u", 
+  HvDebugPrint(1, "Sending display version: %u.%u", 
     GET_VMBUS_VERSION_MAJOR(versionMsg.Version), GET_VMBUS_VERSION_MINOR(versionMsg.Version));
 
   //
@@ -166,7 +175,7 @@ HvpDispMSendVersion(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to send display version (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to send display version (0x%X)", ntStatus);
     return FALSE;
   }
 
@@ -174,11 +183,11 @@ HvpDispMSendVersion(
   // Wait for response.
   //
   if (!HvWaitEvent(&HvDispData->VersionEvent, HV_DISPLAY_TIMEOUT)) {
-    HvDispDbgPrint(0, "Timed out waiting for version response");
+    HvDebugPrint(0, "Timed out waiting for version response");
     return FALSE;
   }
 
-  HvDispDbgPrint(1, "Send display version result: %u", HvDispData->VersionAccepted);
+  HvDebugPrint(1, "Send display version result: %u", HvDispData->VersionAccepted);
   return HvDispData->VersionAccepted;
 }
 
@@ -204,7 +213,7 @@ HvpDispMSetGraphicsMemory(
   vramMsg.Header.Pipe.Type   = HvDispPipeMsgTypeData;
   vramMsg.Header.Pipe.Length = vramMsg.Header.Length;
 
-  HvDispDbgPrint(1, "Sending VRAM location: 0x%08X", vramMsg.VramGpa.LowPart);
+  HvDebugPrint(1, "Sending VRAM location: 0x%08X", vramMsg.VramGpa.LowPart);
 
   //
   // Send VRAM location to Hyper-V.
@@ -219,7 +228,7 @@ HvpDispMSetGraphicsMemory(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to send VRAM location (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to send VRAM location (0x%X)", ntStatus);
     return FALSE;
   }
 
@@ -227,11 +236,11 @@ HvpDispMSetGraphicsMemory(
   // Wait for response.
   //
   if (!HvWaitEvent(&HvDispData->VramEvent, HV_DISPLAY_TIMEOUT)) {
-    HvDispDbgPrint(0, "Timed out waiting for VRAM response");
+    HvDebugPrint(0, "Timed out waiting for VRAM response");
     return FALSE;
   }
 
-  HvDispDbgPrint(1, "Send VRAM location result: %u", HvDispData->VramAccepted);
+  HvDebugPrint(1, "Send VRAM location result: %u", HvDispData->VramAccepted);
   return HvDispData->VramAccepted;
 }
 
@@ -263,7 +272,7 @@ HvpDispMSetScreenResolution(
   resMsg.Header.Pipe.Type   = HvDispPipeMsgTypeData;
   resMsg.Header.Pipe.Length = resMsg.Header.Length;
 
-  HvDispDbgPrint(1, "Set resolution to %ux%ux%u",
+  HvDebugPrint(1, "Set resolution to %ux%ux%u",
     resMsg.Resolution.Width, resMsg.Resolution.Height, resMsg.Resolution.BitsPerPixel);
 
   //
@@ -278,7 +287,7 @@ HvpDispMSetScreenResolution(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(0, "Failed to set screen resolution (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to set screen resolution (0x%X)", ntStatus);
     return FALSE;
   }
 
@@ -320,7 +329,7 @@ HvpDispMSetCursorPosition(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(1, "Failed to send cursor position (0x%X)", ntStatus);
+    HvDebugPrint(1, "Failed to send cursor position (0x%X)", ntStatus);
   }
   return NT_SUCCESS(ntStatus);
 }
@@ -400,7 +409,7 @@ HvpDispMSetCursorShape(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(1, "Failed to send cursor shape (0x%X)", ntStatus);
+    HvDebugPrint(1, "Failed to send cursor shape (0x%X)", ntStatus);
   }
   return NT_SUCCESS(ntStatus);
 }
@@ -440,7 +449,7 @@ HvpDispMUpdateImageData(
     HV_DISPLAY_TRANS_ID
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDispDbgPrint(1, "Failed to update image data (0x%X)", ntStatus);
+    HvDebugPrint(1, "Failed to update image data (0x%X)", ntStatus);
   }
   return NT_SUCCESS(ntStatus);
 }

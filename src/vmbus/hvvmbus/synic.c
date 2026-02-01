@@ -35,7 +35,7 @@ HvpIsrSynicInterrupt(
   } else {
     for (ULONG i = 1; i < 256; i++) {
       if (InterlockedBitTestAndReset(vmbusSynIcEventFlags->Flags32, i)) { // TODO
-        HvDbgPrint("Channel %u interrupt", i);
+      //  HvDbgPrint("Channel %u interrupt", i);
       }
     }
   }
@@ -86,11 +86,11 @@ HvpSynicInit(
     MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
     VmbusData->SynIcMessagePage = NULL;
     VmbusData->SynIcEventFlagsPage = NULL;
-    HvDbgPrint("HalGetInterruptVector failed");
+    HvDebugPrint(0, "HalGetInterruptVector failed");
     return STATUS_INVALID_PARAMETER;
   }
 
-  HvDbgPrint("Hyper-V interrupt vector: 0x%X, level: %u, affinity: %u",
+  HvDebugPrint(1, "Hyper-V interrupt vector: 0x%X, level: %u, affinity: %u",
     VmbusData->InterruptVector,
     VmbusData->InterruptLevel,
     VmbusData->InterruptAffinity
@@ -116,20 +116,20 @@ HvpSynicInit(
     MmFreeContiguousMemory(VmbusData->SynIcEventFlagsPage);
     VmbusData->SynIcMessagePage = NULL;
     VmbusData->SynIcEventFlagsPage = NULL;
-    HvDbgPrint("IoConnectInterrupt failed (0x%X)");
+    HvDebugPrint(1, "IoConnectInterrupt failed (0x%X)");
     return ntStatus;
   }
 
   // Configure SIMP and SIEFP MSRs.
   physAddress = MmGetPhysicalAddress(VmbusData->SynIcMessagePage);
-  HvDbgPrint("SIMP at %p (physical 0x%X)", VmbusData->SynIcMessagePage, physAddress.LowPart);
+  HvDebugPrint(1, "SIMP at %p (physical 0x%X)", VmbusData->SynIcMessagePage, physAddress.LowPart);
 
   msrValue = __readmsr(HV_MSR_SIMP) & HV_MSR_SIMP_RSVD_MASK;
   msrValue |= (physAddress.QuadPart & HV_MSR_SIMP_BASE_MASK) | HV_MSR_SIMP_ENABLE;
   __writemsr(HV_MSR_SIMP, msrValue);
 
   physAddress = MmGetPhysicalAddress(VmbusData->SynIcEventFlagsPage);
-  HvDbgPrint("SIEFP at %p (physical 0x%X)", VmbusData->SynIcEventFlagsPage, physAddress.LowPart);
+  HvDebugPrint(1, "SIEFP at %p (physical 0x%X)", VmbusData->SynIcEventFlagsPage, physAddress.LowPart);
 
   msrValue = __readmsr(HV_MSR_SIEFP) & HV_MSR_SIEFP_RSVD_MASK;
   msrValue |= (physAddress.QuadPart & HV_MSR_SIEFP_BASE_MASK) | HV_MSR_SIEFP_ENABLE;

@@ -6,7 +6,13 @@
 //
 
 #include "hvic.h"
+#include "hvic_debug.h"
+
 #include "heartbeat.h"
+
+#if DBG
+ULONG gIcDebugLevel = 0;
+#endif
 
 static VMBUS_VERSION mHvIcFrameworkVersions[] = {
   HV_IC_VERSION_V3,
@@ -28,13 +34,13 @@ HvpIcProcessNegotiateMessage(
   BOOLEAN       foundMessageVersion;
 
   if ((NegotiateMsg->FrameworkVersionCount == 0) || (NegotiateMsg->MessageVersionCount == 0)) {
-    HvDbgPrint("Invalid framework or message version count");
+    HvDebugPrint(0, "Invalid framework or message version count");
     return STATUS_INVALID_PARAMETER;
   }
 
   negotiateVersionCount = NegotiateMsg->FrameworkVersionCount + NegotiateMsg->MessageVersionCount;
   if (negotiateVersionCount < 2) {
-    HvDbgPrint("Invalid total version count");
+    HvDebugPrint(0, "Invalid total version count");
     return STATUS_INVALID_PARAMETER;
   }
 
@@ -45,7 +51,7 @@ HvpIcProcessNegotiateMessage(
   foundFrameworkVersion = FALSE;
   for (ULONG i = 0; i < ARRSIZE(mHvIcFrameworkVersions); i++) {
     for (ULONG j = 0; j < NegotiateMsg->FrameworkVersionCount; j++) {
-      HvDbgPrint("Checking framework version %u.%u against %u.%u",
+      HvDebugPrint(1, "Checking framework version %u.%u against %u.%u",
         GET_VMBUS_VERSION_MAJOR(mHvIcFrameworkVersions[i]), GET_VMBUS_VERSION_MINOR(mHvIcFrameworkVersions[i]),
         GET_VMBUS_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_VMBUS_VERSION_MINOR(NegotiateMsg->Versions[j]));
 
@@ -65,7 +71,7 @@ HvpIcProcessNegotiateMessage(
   foundMessageVersion = FALSE;
   for (ULONG i = 0; i < SupportedMessageVersionCount; i++) {
     for (ULONG j = NegotiateMsg->FrameworkVersionCount; j < negotiateVersionCount; j++) {
-      HvDbgPrint("Checking message version %u.%u against %u.%u",
+      HvDebugPrint(1, "Checking message version %u.%u against %u.%u",
         GET_VMBUS_VERSION_MAJOR(SupportedMessageVersions[i]), GET_VMBUS_VERSION_MINOR(SupportedMessageVersions[i]),
         GET_VMBUS_VERSION_MAJOR(NegotiateMsg->Versions[j]), GET_VMBUS_VERSION_MINOR(NegotiateMsg->Versions[j]));
 
@@ -82,13 +88,13 @@ HvpIcProcessNegotiateMessage(
   }
 
   if (!foundFrameworkVersion || !foundMessageVersion) {
-    HvDbgPrint("Unsupported framework/message versions");
+    HvDebugPrint(0, "Unsupported framework/message versions");
     NegotiateMsg->FrameworkVersionCount = 0;
     NegotiateMsg->MessageVersionCount   = 0;
     return STATUS_NOT_SUPPORTED;
   }
 
-  HvDbgPrint("Found supported framework version %u.%u, message version %u.%u",
+  HvDebugPrint(1, "Found supported framework version %u.%u, message version %u.%u",
     GET_VMBUS_VERSION_MAJOR(frameworkVersion), GET_VMBUS_VERSION_MINOR(frameworkVersion),
     GET_VMBUS_VERSION_MAJOR(*MessageVersion), GET_VMBUS_VERSION_MINOR(*MessageVersion));
 
@@ -110,14 +116,21 @@ HvpIcInitialize(
 {
   NTSTATUS        ntStatus;
 
-  HvDbgPrint("Hyper-V IC driver starting");
+#if DBG
+  //
+  // Get the debug level.
+  //
+  gIcDebugLevel = HvGetDebugLevel(RegistryPath, L"IcDebugLevel");
+#endif
+
+  HvDebugPrint(1, "Hyper-V IC driver starting");
 
   // Initialize heartbeat.
   ntStatus = HvpHeartbeatInitialize(DriverObject, RegistryPath, VmbusDeviceObject);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to initialize heartbeat driver (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to initialize heartbeat driver (0x%X)", ntStatus);
   }
 
-  HvDbgPrint("Hyper-V IC driver started");
+  HvDebugPrint(1, "Hyper-V IC driver started");
   return STATUS_SUCCESS;
 }

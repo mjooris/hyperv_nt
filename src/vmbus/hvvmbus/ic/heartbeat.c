@@ -6,6 +6,11 @@
 //
 
 #include "heartbeat.h"
+#include "heartbeat_debug.h"
+
+#if DBG
+ULONG gHeartbeatDebugLevel = 0;
+#endif
 
 static HV_GUID mVmbusHeartbeatId = VMBUS_ID_ICHEARTBEAT;
 
@@ -46,11 +51,11 @@ HvpHeartbeatChannelCallback(
     if (ntStatus == STATUS_NOT_FOUND) {
       break;
     } else if (!NT_SUCCESS(ntStatus)) {
-      HvDbgPrint("got an error 0x%X", ntStatus);
+      HvDebugPrint(0, "Failed to read packet (0x%X)", ntStatus);
       break;
     }
 
-    HvHeartbeatDbgPrint(HeartbeatData, "Got VMBus packet type %u, length %u, IC type %u", pktHeader.Type, heartbeatMsgLength, heartbeatMsg->Header.Type);
+    HvDebugPrint(2, "Got VMBus packet type %u, length %u, IC type %u", pktHeader.Type, heartbeatMsgLength, heartbeatMsg->Header.Type);
     switch (heartbeatMsg->Header.Type) {
       case HvIcMessageTypeNegotiate:
         ntStatus = HvpIcProcessNegotiateMessage(
@@ -65,12 +70,12 @@ HvpHeartbeatChannelCallback(
         break;
 
       case HvIcMessageTypeHeartbeat:
-        HvHeartbeatDbgPrint(HeartbeatData, "Heartbeat sequence %llu", heartbeatMsg->Heartbeat.Sequence);
+        HvDebugPrint(2, "Heartbeat sequence %llu", heartbeatMsg->Heartbeat.Sequence);
         heartbeatMsg->Heartbeat.Sequence++;
         break;
 
       default:
-        HvDbgPrint("Unknown heartbeat message type %u", heartbeatMsg->Header.Type);
+        HvDebugPrint(0, "Unknown heartbeat message type %u", heartbeatMsg->Header.Type);
         heartbeatMsg->Header.Result = HV_RESULT_FAILURE;
         break;
     }
@@ -99,6 +104,13 @@ HvpHeartbeatInitialize(
   PHV_HEARTBEAT_DATA  heartbeatData;
   NTSTATUS            ntStatus;
 
+#if DBG
+  //
+  // Get the debug level.
+  //
+  gHeartbeatDebugLevel = HvGetDebugLevel(RegistryPath, L"HeartbeatDebugLevel");
+#endif
+
   // Locate heartbeat device object.
   channelId = 0;
   ntStatus = HvVmbusGetNextChannel(
@@ -108,7 +120,7 @@ HvpHeartbeatInitialize(
     &channelHandle
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to get channel VMBus device object (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to get channel VMBus device object (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -142,8 +154,6 @@ HvpHeartbeatInitialize(
     return STATUS_INSUFFICIENT_RESOURCES;
   }
 
-  heartbeatData->DebugPrint = FALSE;
-
   // Open the channel.
   ntStatus = HvVmbusChannelOpen(
     channelHandle,
@@ -153,7 +163,7 @@ HvpHeartbeatInitialize(
     heartbeatData
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to open channel (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to open channel (0x%X)", ntStatus);
     return ntStatus;
   }
 

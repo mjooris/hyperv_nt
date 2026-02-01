@@ -50,11 +50,11 @@ HvpNetChannelCallback(
     if (ntStatus == STATUS_NOT_FOUND) {
       break;
     } else if (!NT_SUCCESS(ntStatus)) {
-      HvDbgPrint("got an error 0x%X", ntStatus);
+      HvNetDebugPrint(NetAdapterData, 0, "Failed to read packet (0x%X)", ntStatus);
       break;
     }
 
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_VMBUS,
+    HvNetDebugPrint(NetAdapterData, 3,
       "Got VMBus packet type %u, length %u, type 0x%X, trans ID: 0x%08X%08X",
       pktHeader->Type, networkMsgLength, networkMsg->Type, pktHeader->TransactionId.HighPart, pktHeader->TransactionId.LowPart);
     switch (pktHeader->Type) {
@@ -96,7 +96,7 @@ HvpNetChannelCallback(
               //
               // Notify NDIS the packet was successfully sent.
               //
-              HvNetDbgPrint(NetAdapterData, HV_NET_DBG_TX_PKT, "TX pkt 0x%X completed at TX index %u",
+              HvNetDebugPrint(NetAdapterData, 3, "TX pkt 0x%X completed at TX index %u",
                 ndisPacket, txSectionIndex);
              // NdisMSendComplete(NetAdapterData->MiniportAdapterHandle, ndisPacket, NDIS_STATUS_SUCCESS);
             }
@@ -110,7 +110,7 @@ HvpNetChannelCallback(
       case VmbusPacketTypeDataUsingTransferPages:
         pktTransferRanges = (PVMBUS_TRANSFER_RANGES_PACKET) pktHeader;
         if ((networkMsg->Type != HyperVNetMsgTypeV1SendRndisPacket) || (pktTransferRanges->TransferPagesetId != HV_NETWORK_RX_BUFFER_ID)) {
-          HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL, "Invalid transfer packet, type: 0x%X, RX ID: 0x%X", networkMsg->Type, pktTransferRanges->TransferPagesetId);
+          HvNetDebugPrint(NetAdapterData, 0, "Invalid transfer packet, type: 0x%X, RX ID: 0x%X", networkMsg->Type, pktTransferRanges->TransferPagesetId);
           break;
         }
         if (pktTransferRanges->RangeCount == 0) {
@@ -120,7 +120,7 @@ HvpNetChannelCallback(
         //
         // Process each RNDIS packet in the message.
         //
-        HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RNDIS, "%u RNDIS packets, pkt[0] at 0x%X, length: 0x%X",
+        HvNetDebugPrint(NetAdapterData, 3, "%u RNDIS packets, pkt[0] at 0x%X, length: 0x%X",
           pktTransferRanges->RangeCount, pktTransferRanges->Ranges[0].Offset, pktTransferRanges->Ranges[0].Length);
         for (ULONG i = 0; i < pktTransferRanges->RangeCount; i++) {
           if (pktTransferRanges->Ranges[i].Offset >= NetAdapterData->RxBufferLength) {
@@ -132,7 +132,7 @@ HvpNetChannelCallback(
             continue;
           }
 
-          HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RNDIS, "RNDIS packet type 0x%X at offset 0x%X, length: 0x%X",
+          HvNetDebugPrint(NetAdapterData, 3, "RNDIS packet type 0x%X at offset 0x%X, length: 0x%X",
             rndisMsg->Header.Type, pktTransferRanges->Ranges[i].Offset, rndisMsg->Header.Length);
           switch (rndisMsg->Header.Type) {
             //
@@ -140,7 +140,7 @@ HvpNetChannelCallback(
             //
             case RndisMsgTypePacket:
               rndisDataMsg = &rndisMsg->DataPacket;
-              HvNetDbgPrint(NetAdapterData, HV_NET_DBG_RX_PKT, "Received pkt offset: 0x%X, len: 0x%X",
+              HvNetDebugPrint(NetAdapterData, 3, "Received pkt offset: 0x%X, len: 0x%X",
                 rndisDataMsg->DataOffset, rndisDataMsg->DataLength);
               rxDataPtr = (PUCHAR)(&rndisDataMsg->DataOffset) + rndisDataMsg->DataOffset;
 
@@ -182,11 +182,11 @@ HvpNetChannelCallback(
             // Status change from Hyper-V.
             //
             case RndisMsgTypeIndicate:
-              HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL, "got a status change");
-              if (NetAdapterData->test) {
-              NetAdapterData->DebugLevel |= HV_NET_DBG_TX_PKT;
-              NetAdapterData->DebugLevel |= HV_NET_DBG_RX_PKT;
-              }
+             // HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL, "got a status change");
+             // if (NetAdapterData->test) {
+           //   NetAdapterData->DebugLevel |= HV_NET_DBG_TX_PKT;
+            //  NetAdapterData->DebugLevel |= HV_NET_DBG_RX_PKT;
+             // }
 
              // HvpNetRndisProcessIndicateStatus(NetAdapterData, &rndisMsg->Indicate);
               break;
@@ -234,13 +234,13 @@ HvpNetNegotiateVersion(
   //
   // Configure initialization message with specified version.
   //
-  HvNetDbgPrint(NetAdapterData, 0, "1 here");
+  HvNetDebugPrint(NetAdapterData, 0, "1 here");
   NdisZeroMemory(&networkMsg, sizeof (networkMsg));
   networkMsg.Type                        = HyperVNetMsgTypeInitVersion;
   networkMsg.Init.InitVersion.MaxVersion = ProtocolVersion;
   networkMsg.Init.InitVersion.MinVersion = ProtocolVersion;
 
-  HvNetDbgPrint(NetAdapterData, 0, "in here");
+  HvNetDebugPrint(NetAdapterData, 0, "in here");
 
   //
   // Send message to Hyper-V and wait for response.
@@ -259,11 +259,11 @@ HvpNetNegotiateVersion(
   }
 
   if (!HvWaitEvent(&NetAdapterData->CompletionInitMsgEvent, HV_NETWORK_TIMEOUT)) {
-    HvDbgPrint("Timed out waiting for protocol response");
+    HvNetDebugPrint(NetAdapterData, 0, "Timed out waiting for protocol response");
     return STATUS_TIMEOUT;
   }
 
-    HvNetDbgPrint(NetAdapterData, 0, "then here");
+    HvNetDebugPrint(NetAdapterData, 0, "then here");
 
   networkCompMsg = &NetAdapterData->CompletionInitMsg;
   if (networkCompMsg->Type != HyperVNetMsgTypeInitComplete) {
@@ -274,7 +274,7 @@ HvpNetNegotiateVersion(
   // Check if the specified version was accepted.
   //
   netStatus = networkCompMsg->Init.InitComplete.Status;
-  HvNetDbgPrint(NetAdapterData, 0, "Version 0x%X supported status: 0x%X", ProtocolVersion, netStatus);
+  HvNetDebugPrint(NetAdapterData, 1, "Version 0x%X supported status: 0x%X", ProtocolVersion, netStatus);
   if (netStatus != HyperVNetMsgStatusSuccess) {
     return STATUS_NOT_SUPPORTED;
   }
@@ -307,7 +307,7 @@ HpvNetSendNDISVersion(
     0
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, 0, "Failed to send the NDIS version (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to send the NDIS version (0x%X)", ntStatus);
   }
 
   return ntStatus;
@@ -341,8 +341,7 @@ HvpNetSetupBuffers(
     &NetAdapterData->RxBufferGpadlId
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
-      "Failed to create RX GPADL (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to create RX GPADL (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -353,8 +352,7 @@ HvpNetSetupBuffers(
     &NetAdapterData->TxBufferGpadlId
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
-      "Failed to create TX GPADL (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to create TX GPADL (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -379,13 +377,12 @@ HvpNetSetupBuffers(
     0
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
-      "Failed to send RX buffer message (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to send RX buffer message (0x%X)", ntStatus);
     return ntStatus;
   }
 
   if (!HvWaitEvent(&NetAdapterData->CompletionInitMsgEvent, HV_NETWORK_TIMEOUT)) {
-    HvNetDbgPrint(NetAdapterData, 0, "Timed out waiting for RX buffer acknowledgment");
+    HvNetDebugPrint(NetAdapterData, 0, "Timed out waiting for RX buffer acknowledgment");
     return STATUS_TIMEOUT;
   }
 
@@ -396,16 +393,16 @@ HvpNetSetupBuffers(
 
   netStatus = networkCompMsg->V1.SendRxBufferComplete.Status;
   if (netStatus != HyperVNetMsgStatusSuccess) {
-    HvNetDbgPrint(NetAdapterData, 0, "RX buffer configuration failed (0x%X)", netStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "RX buffer configuration failed (0x%X)", netStatus);
     return STATUS_NOT_SUPPORTED;
   }
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_INIT, "RX buffer at 0x%X, GPADL: %u",
+  HvNetDebugPrint(NetAdapterData, 1, "RX buffer at 0x%X, GPADL: %u",
     NetAdapterData->RxBuffer, NetAdapterData->RxBufferGpadlId);
 
   //
   // Ensure only one 1 receive section is present.
   //
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_INIT, "RX buffer sections: %u, offset: %u",
+  HvNetDebugPrint(NetAdapterData, 1, "RX buffer sections: %u, offset: %u",
     networkCompMsg->V1.SendRxBufferComplete.NumSections, networkCompMsg->V1.SendRxBufferComplete.Sections[0]);
   if ((networkCompMsg->V1.SendRxBufferComplete.NumSections != 1) || (networkCompMsg->V1.SendRxBufferComplete.Sections[0].StartOffset != 0)) {
     return STATUS_NOT_SUPPORTED;
@@ -432,13 +429,12 @@ HvpNetSetupBuffers(
     0
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
-      "Failed to send TX buffer message (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to send TX buffer message (0x%X)", ntStatus);
     return ntStatus;
   }
 
   if (!HvWaitEvent(&NetAdapterData->CompletionInitMsgEvent, HV_NETWORK_TIMEOUT)) {
-    HvNetDbgPrint(NetAdapterData, 0, "Timed out waiting for TX buffer acknowledgment");
+    HvNetDebugPrint(NetAdapterData, 0, "Timed out waiting for TX buffer acknowledgment");
     return STATUS_TIMEOUT;
   }
 
@@ -448,12 +444,12 @@ HvpNetSetupBuffers(
 
   netStatus = networkCompMsg->V1.SendTxBufferComplete.Status;
   if (netStatus != HyperVNetMsgStatusSuccess) {
-    HvNetDbgPrint(NetAdapterData, 0, "TX buffer configuration failed (0x%X)", netStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "TX buffer configuration failed (0x%X)", netStatus);
     return STATUS_NOT_SUPPORTED;
   }
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_INIT, "TX buffer at 0x%X, GPADL: %u",
+  HvNetDebugPrint(NetAdapterData, 1, "TX buffer at 0x%X, GPADL: %u",
     NetAdapterData->TxBuffer, NetAdapterData->TxBufferGpadlId);
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_INIT, "TX buffer section length: 0x%X",
+  HvNetDebugPrint(NetAdapterData, 1, "TX buffer section length: 0x%X",
     networkCompMsg->V1.SendTxBufferComplete.SectionLength);
 
   //
@@ -465,11 +461,10 @@ HvpNetSetupBuffers(
 
   ntStatus = HvAllocateBuffer(NetAdapterData->TxIndexMapLength, &NetAdapterData->TxIndexMap, NULL);
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
-      "Failed to allocate TX index map (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to allocate TX index map (0x%X)", ntStatus);
     return ntStatus;
   }
-  HvNetDbgPrint(NetAdapterData, HV_NET_DBG_INIT, "TX buffer map at 0x%X with %u sections",
+  HvNetDebugPrint(NetAdapterData, 1, "TX buffer map at 0x%X with %u sections",
     NetAdapterData->TxIndexMap, NetAdapterData->TxSectionCount);
 
   ntStatus = HvAllocateBuffer(
@@ -478,8 +473,7 @@ HvpNetSetupBuffers(
     NULL
   );
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, HV_NET_DBG_ALL,
-      "Failed to allocate TX packet array (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to allocate TX packet array (0x%X)", ntStatus);
     return ntStatus;
   }
 
@@ -496,7 +490,7 @@ HvpNetSetupAdapter(
 {
   NTSTATUS          ntStatus;
 
-  HvNetDbgPrint(NetAdapterData, 0, "got here 1");
+  HvNetDebugPrint(NetAdapterData, 0, "got here 1");
 
   //
   // Setup with protocol version.
@@ -517,7 +511,7 @@ HvpNetSetupAdapter(
   //
   ntStatus = HvpNetSetupBuffers(NetAdapterData);
   if (!NT_SUCCESS(ntStatus)) {
-    HvNetDbgPrint(NetAdapterData, 0, "Failed to configure buffers (0x%X)", ntStatus);
+    HvNetDebugPrint(NetAdapterData, 0, "Failed to configure buffers (0x%X)", ntStatus);
     return ntStatus;
   }
 

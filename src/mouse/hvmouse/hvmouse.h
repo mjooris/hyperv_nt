@@ -15,6 +15,18 @@
 #include "vmbus.h"
 #include "hyperv_hid.h"
 
+//
+// Debug print function.
+//
+#if DBG
+extern ULONG gMouseDebugLevel;
+#define HvDebugPrint(level, fmt, ...) { \
+  if (level <= gMouseDebugLevel) { DbgPrint(__FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); } \
+}
+#else
+#define HvDebugPrint(level, fmt, ...)
+#endif
+
 #define HV_MOUSE_RING_SIZE        0x8000
 #define HV_MOUSE_BUFFER_SIZE      256
 #define HV_MOUSE_TIMEOUT          10000

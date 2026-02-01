@@ -12,81 +12,6 @@
 VOID HalDisplayString(PSZ text);
 int sprintf(char *buffer, const char *format, ...);
 
-typedef struct _NLS_DATA_BLOCK {
-    PVOID AnsiCodePageData;
-    PVOID OemCodePageData;
-    PVOID UnicodeCaseTableData;
-} NLS_DATA_BLOCK, *PNLS_DATA_BLOCK;
-
-typedef struct _ARC_DISK_SIGNATURE {
-    LIST_ENTRY ListEntry;
-    ULONG   Signature;
-    PCHAR   ArcName;
-    ULONG   CheckSum;
-    BOOLEAN ValidPartitionTable;
-} ARC_DISK_SIGNATURE, *PARC_DISK_SIGNATURE;
-
-typedef struct _ARC_DISK_INFORMATION {
-    LIST_ENTRY DiskSignatures;
-} ARC_DISK_INFORMATION, *PARC_DISK_INFORMATION;
-
-typedef enum _CONFIGURATION_CLASS {
-    SystemClass,
-    ProcessorClass,
-    CacheClass,
-    AdapterClass,
-    ControllerClass,
-    PeripheralClass,
-    MemoryClass,
-    MaximumClass
-} CONFIGURATION_CLASS, *PCONFIGURATION_CLASS;
-
-typedef struct _CONFIGURATION_COMPONENT {
-    CONFIGURATION_CLASS Class;
-    CONFIGURATION_TYPE Type;
-    DEVICE_FLAGS Flags;
-    USHORT Version;
-    USHORT Revision;
-    ULONG Key;
-    ULONG AffinityMask;
-    ULONG ConfigurationDataLength;
-    ULONG IdentifierLength;
-    PCHAR Identifier;
-} CONFIGURATION_COMPONENT, *PCONFIGURATION_COMPONENT;
-
-typedef struct _CONFIGURATION_COMPONENT_DATA {
-    struct _CONFIGURATION_COMPONENT_DATA *Parent;
-    struct _CONFIGURATION_COMPONENT_DATA *Child;
-    struct _CONFIGURATION_COMPONENT_DATA *Sibling;
-    CONFIGURATION_COMPONENT ComponentEntry;
-    PVOID ConfigurationData;
-} CONFIGURATION_COMPONENT_DATA, *PCONFIGURATION_COMPONENT_DATA;
-
-typedef struct _LOADER_PARAMETER_BLOCK {
-    LIST_ENTRY LoadOrderListHead;
-    LIST_ENTRY MemoryDescriptorListHead;
-    LIST_ENTRY BootDriverListHead;
-    ULONG KernelStack;
-    ULONG Prcb;
-    ULONG Process;
-    ULONG Thread;
-    ULONG RegistryLength;
-    PVOID RegistryBase;
-    PCONFIGURATION_COMPONENT_DATA ConfigurationRoot;
-    PCHAR ArcBootDeviceName;
-    PCHAR ArcHalDeviceName;
-    PCHAR NtBootPathName;
-    PCHAR NtHalPathName;
-    PCHAR LoadOptions;
-    PNLS_DATA_BLOCK NlsData;
-    PARC_DISK_INFORMATION ArcDiskInformation;
-    PVOID OemFontFile;
-    struct _SETUP_LOADER_BLOCK *SetupLoaderBlock;
-    ULONG Spare1;
-} LOADER_PARAMETER_BLOCK, *PLOADER_PARAMETER_BLOCK;
-
-extern PLOADER_PARAMETER_BLOCK KeLoaderBlock;
-
 static const VMBUS_VERSION mVmbusVersions[] = {
   VMBUS_VERSION_WS2008R2,
   VMBUS_VERSION_WS2008
@@ -141,14 +66,14 @@ HvpVmbusMessageDpc(
   // Get incoming message for VMBus.
   hvMessage = &VmbusData->SynIcMessagePage->Interrupts[VMBUS_INTERRUPT_MESSAGE];
   if ((hvMessage->MessageType != HvMessageTypeChannel) || (hvMessage->PayloadSize < sizeof (vmbusMessage->Header))) {
-    HvDbgPrint("Received invalid Hyper-V message type %u: %u bytes", hvMessage->MessageType, hvMessage->PayloadSize);
+    HvDebugPrint(0, "Received invalid Hyper-V message type %u: %u bytes", hvMessage->MessageType, hvMessage->PayloadSize);
     HvpSynicEom(VmbusData);
     return;
   }
 
   vmbusMessage = (PVMBUS_MESSAGE) hvMessage->Data;
   if ((vmbusMessage->Header.MessageType > VmbusMessageTypeMax) || (hvMessage->PayloadSize < mVmbusMessageSizes[vmbusMessage->Header.MessageType])) {
-    HvDbgPrint("Received invalid VMBus message size %u bytes for type %u, should be %u bytes",
+    HvDebugPrint(0, "Received invalid VMBus message size %u bytes for type %u, should be %u bytes",
       hvMessage->PayloadSize, vmbusMessage->Header.MessageType,
       mVmbusMessageSizes[vmbusMessage->Header.MessageType]
     );
@@ -156,7 +81,7 @@ HvpVmbusMessageDpc(
     return;
   }
 
-  HvDbgPrint("Received new VMBus message type %u, length: %u bytes", vmbusMessage->Header.MessageType, hvMessage->PayloadSize);
+  HvDebugPrint(1, "Received new VMBus message type %u, length: %u bytes", vmbusMessage->Header.MessageType, hvMessage->PayloadSize);
   switch (vmbusMessage->Header.MessageType) {
     case VmbusMessageTypeChannelOffer:
       HvpVmbusChannelOfferDpc(Dpc, VmbusData, &vmbusMessage->ChannelOffer);
@@ -194,7 +119,7 @@ HvpVmbusMessageDpc(
       break;
 
     default:
-      HvDbgPrint("Received unexpected VMBus message type %u", vmbusMessage->Header.MessageType);
+      HvDebugPrint(0, "Received unexpected VMBus message type %u", vmbusMessage->Header.MessageType);
       break;
   }
 
@@ -208,7 +133,7 @@ HvpVmbusGetNextGpadlId(
 {
   do {
     // Get next ID. TODO: Possible that this does eventually wraparound.
-    InterlockedIncrement(&VmbusData->CurrentGpadlId);
+    ExInterlockedIncrementLong(&VmbusData->CurrentGpadlId, &VmbusData->GpadlIdLock);
   } while (VmbusData->CurrentGpadlId == VMBUS_GPADL_NULL);
 
   return VmbusData->CurrentGpadlId;
@@ -274,7 +199,7 @@ HvpVmbusSendMessageWithSize(
   }
 
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Post of VMBus message type %u failed with hypercall status: 0x%X",
+    HvDebugPrint(0, "Post of VMBus message type %u failed with hypercall status: 0x%X",
       VmbusMessage->Header.MessageType, hypercallStatus);
   }
 
@@ -320,17 +245,17 @@ HvpVmbusConnect(
   NTSTATUS       ntStatus;
 
   for (int i = 0; i < ARRSIZE(mVmbusVersions); i++) {
-    HvDbgPrint("Attempting connection with VMBus version %u.%u", GET_VMBUS_VERSION_MAJOR(mVmbusVersions[i]), GET_VMBUS_VERSION_MINOR(mVmbusVersions[i]));
+    HvDebugPrint(1, "Attempting connection with VMBus version %u.%u", GET_VMBUS_VERSION_MAJOR(mVmbusVersions[i]), GET_VMBUS_VERSION_MINOR(mVmbusVersions[i]));
     ntStatus = HvpVmbusNegotiateConnection(VmbusData, mVmbusVersions[i]);
     if (NT_SUCCESS(ntStatus)) {
       VmbusData->VmbusVersion = mVmbusVersions[i];
 
       VmbusData->UseLegacyEventFlags = (VmbusData->VmbusVersion == VMBUS_VERSION_WS2008) || (VmbusData->VmbusVersion == VMBUS_VERSION_WS2008R2);
-      HvDbgPrint("Connected to VMBus version %u.%u", GET_VMBUS_VERSION_MAJOR(VmbusData->VmbusVersion), GET_VMBUS_VERSION_MINOR(VmbusData->VmbusVersion));
+      HvDebugPrint(1, "Connected to VMBus version %u.%u", GET_VMBUS_VERSION_MAJOR(VmbusData->VmbusVersion), GET_VMBUS_VERSION_MINOR(VmbusData->VmbusVersion));
       break;
     }
 
-    HvDbgPrint("Failed connection with status 0x%X", ntStatus);
+    HvDebugPrint(0, "Failed connection with status 0x%X", ntStatus);
     if (ntStatus != STATUS_NOT_SUPPORTED) {
       break;
     }
@@ -352,7 +277,7 @@ HvpVmbusInit(
     return STATUS_INSUFFICIENT_RESOURCES;
   }
   VmbusData->PostMessageAddress = MmGetPhysicalAddress(VmbusData->PostMessage);
-  HvDbgPrint("VMBus post message data located at %p, physical: 0x%X", VmbusData->PostMessage, VmbusData->PostMessageAddress);
+  HvDebugPrint(1, "VMBus post message data located at %p, physical: 0x%X", VmbusData->PostMessage, VmbusData->PostMessageAddress);
 
   VmbusData->VmbusEventFlagsPage = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
   VmbusData->VmbusMonitorPage1 = MmAllocateContiguousMemory(PAGE_SIZE, gMaxDmaAddr);
@@ -365,6 +290,7 @@ HvpVmbusInit(
 
   // Setup locks.
   KeInitializeSpinLock(&VmbusData->ChannelMapLock);
+  KeInitializeSpinLock(&VmbusData->GpadlIdLock);
 
   // Setup DPCs.
   KeInitializeDpc(&VmbusData->MessageDpc, (PKDEFERRED_ROUTINE) HvpVmbusMessageDpc, VmbusData);
@@ -379,14 +305,14 @@ HvpVmbusInit(
   // Initialize the SynIC and enable interrupts.
   ntStatus = HvpSynicInit(VmbusData);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to init SynIC (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to init SynIC (0x%X)", ntStatus);
     return ntStatus;
   }
 
   // Establish a connection to the VMBus.
   ntStatus = HvpVmbusConnect(VmbusData);
   if (!NT_SUCCESS(ntStatus)) {
-    HvDbgPrint("Failed to connect to the VMBus (0x%X)", ntStatus);
+    HvDebugPrint(0, "Failed to connect to the VMBus (0x%X)", ntStatus);
     return ntStatus;
   }
 
