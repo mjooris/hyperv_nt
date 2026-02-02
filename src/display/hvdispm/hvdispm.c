@@ -84,7 +84,7 @@ HvDispMHwFindAdapter(
     return vpStatus;
   }
 
-  HvDebugPrint(1, "Got PCI device 0x%04X:%04X in slot %u, FB: 0x%08X-0x%08X",
+  HvDebugPrint(1, "Got PCI device 0x%04X:%04X in slot %u, MMIO: 0x%08X-0x%08X",
     pciVendorId, pciDeviceId, pciSlot, pciAccessRange.RangeStart.LowPart,
     pciAccessRange.RangeStart.LowPart + pciAccessRange.RangeLength - 1);
 
@@ -99,8 +99,10 @@ HvDispMHwFindAdapter(
 
   hvDispData->FramebufferAddress.LowPart  = pciAccessRange.RangeStart.LowPart;
   hvDispData->FramebufferAddress.HighPart = pciAccessRange.RangeStart.HighPart;
-  hvDispData->FramebufferLength           = pciAccessRange.RangeLength;
-  hvDispData->SlotNumber                  = pciSlot;
+  hvDispData->FramebufferLength           = (pciAccessRange.RangeLength < HV_DISPLAY_VRAM_LENGTH) ? pciAccessRange.RangeLength : HV_DISPLAY_VRAM_LENGTH;
+
+  HvDebugPrint(1, "Framebuffer: 0x%08X-0x%08X", hvDispData->FramebufferAddress.LowPart,
+    hvDispData->FramebufferAddress.LowPart + hvDispData->FramebufferLength - 1);
 
   //
   // Populate configuration info.
@@ -113,20 +115,6 @@ HvDispMHwFindAdapter(
   ConfigInfo->VdmPhysicalVideoMemoryAddress.HighPart = 0;
   ConfigInfo->VdmPhysicalVideoMemoryLength           = 0;
   ConfigInfo->HardwareStateSize                      = 0;
-
-  //
-  // Map the framebuffer.
-  //
-  hvDispData->FramebufferPtr = VideoPortGetDeviceBase(
-    HwDeviceExtension,
-    pciAccessRange.RangeStart,
-    pciAccessRange.RangeLength,
-    pciAccessRange.RangeInIoSpace
-  );
-  if (hvDispData->FramebufferPtr == NULL) {
-    HvDebugPrint(0, "Failed to map framebuffer");
-    return ERROR_DEV_NOT_EXIST;
-  }
 
   //
   // Record hardware info in the registry.

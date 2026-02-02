@@ -131,6 +131,8 @@ HvpDispMSendVersion(
   if (!NT_SUCCESS(ntStatus)) {
     return FALSE;
   }
+  HvDebugPrint(1, "VMBus version: %u.%u", 
+    GET_VMBUS_VERSION_MAJOR(vmbusVersion), GET_VMBUS_VERSION_MINOR(vmbusVersion));
 
   //
   // Create version request message.

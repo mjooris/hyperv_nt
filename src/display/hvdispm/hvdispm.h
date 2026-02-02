@@ -42,6 +42,9 @@ extern ULONG gDisplayDebugLevel;
 #define HV_DISPLAY_TIMEOUT        10000
 #define HV_DISPLAY_REFRESH_MS     16
 
+// 16MB framebuffer
+#define HV_DISPLAY_VRAM_LENGTH    0x1000000
+
 //
 // Color channel.
 //
@@ -78,10 +81,6 @@ typedef struct {
   PHYSICAL_ADDRESS  FramebufferAddress;
   // Framebuffer length.
   ULONG             FramebufferLength;
-  // Framebuffer virtual address.
-  PVOID             FramebufferPtr;
-  // Slot number.
-  ULONG             SlotNumber;
 
   // Packet buffer.
   PVOID           PacketBuffer;
