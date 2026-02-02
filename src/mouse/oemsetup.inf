@@ -70,14 +70,6 @@
   mouclass = !SERVICE_KERNEL_DRIVER, "Pointer Class", !SERVICE_ERROR_NORMAL, 1, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\mouclass.sys", 7
 
 
-;
-; Order of the information:
-;
-; Core driver = Type, Group, ErrorControl, Tag, EventMessageFile, TypesSupported
-;
-[HvCoreDrivers]
-  hvvmbus = !SERVICE_KERNEL_DRIVER, "System Bus Extender", !SERVICE_ERROR_NORMAL, 1, "%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\hvvmbus.sys", 7
-
 ;-----------------------------------------------------------------------
 ; OPTION TEXT SECTION
 ; -------------------
@@ -88,7 +80,7 @@
 ;
 ;-----------------------------------------------------------------------
 [OptionsTextENG]
-  hvmouse  = "Hyper-V Mouse"
+  hvmouse  = "Hyper-V Virtual Mouse"
 
 
 ;---------------------------------------------------------------------------
@@ -290,16 +282,6 @@ installtheoption = +
   Ifstr(i) $(AddCopy) == "YES"
     set DoActualCopy = NO
 
-    ; Check core drivers presence.
-    ForListDo ^(Files-HvCoreDrivers, 2)
-      Debug-Output "HVMOUSE.INF: Checking file "$($)
-      LibraryProcedure STATUS,$(!LIBHANDLE),CheckFileExistance $(!STF_WINDOWSSYSPATH)"\drivers\"$($)
-      Ifstr(i) $(STATUS) == NO
-        set DoActualCopy = YES
-        Debug-Output "HVMOUSE.INF: "$($)" does not exist"
-      Endif
-    EndForListDo
-
     ; Check mouse driver presence.
     set FileToCheck = #(Files-MousePortDrivers, $(PortDriver), 2)
     LibraryProcedure STATUS,$(!LIBHANDLE),CheckFileExistance $(!STF_WINDOWSSYSPATH)"\drivers\"$(FileToCheck)
@@ -333,7 +315,7 @@ installtheoption = +
     ; Prompt for source directory if files are to be copied.
     ;
     Ifstr(i) $(DoActualCopy) == YES
-      shell "subroutn.inf" DoAskSourceEx "A:\" $(String2)
+      shell "subroutn.inf" DoAskSourceEx $(SrcDir) $(String2)
       Ifint $($ShellCode) != $(!SHELL_CODE_OK)
         Debug-Output "HVMOUSE.INF: shelling DoAskSourceEx failed"
         goto finish_InstallOption
@@ -388,52 +370,6 @@ installtheoption = +
     Ifstr(i) $($R0) != STATUS_SUCCESSFUL
       goto finish_InstallOption
     Endif
-
-    ;
-    ; Configure service entries for core drivers.
-    ;
-    ForListDo ^(Files-HvCoreDrivers, 0)
-      set ServiceNode       = $($)
-      set ServiceBinary     = %SystemRoot%\System32\drivers\#(Files-HvCoreDrivers, $($), 2)
-
-      set Type              = $(#(HvCoreDrivers, $($), 1))
-      set Group             =   #(HvCoreDrivers, $($), 2)
-      set ErrorControl      = $(#(HvCoreDrivers, $($), 3))
-      set Tag               =   #(HvCoreDrivers, $($), 4)
-      set EventMessageFile  =   #(HvCoreDrivers, $($), 5)
-      set TypesSupported    =   #(HvCoreDrivers, $($), 6)
-
-      set ServicesValues    = { +
-              {Type,           0, $(!REG_VT_DWORD),     $(Type)                  }, +
-              {Start,          0, $(!REG_VT_DWORD),     $(!SERVICE_SYSTEM_START) }, +
-              {Group,          0, $(!REG_VT_SZ),        $(Group)                 }, +
-              {ErrorControl,   0, $(!REG_VT_DWORD),     $(ErrorControl)          }, +
-              {Tag,            0, $(!REG_VT_DWORD),     $(Tag)                   }, +
-              {BinaryPathName, 0, $(!REG_VT_EXPAND_SZ), $(ServiceBinary)         }  +
-              }
-      set ParametersValues  = ""
-      set DeviceValues      = {}
-      set EventLogValues    = { +
-              {EventMessageFile, 0, $(!REG_VT_EXPAND_SZ), $(EventMessageFile) }, +
-              {TypesSupported,   0, $(!REG_VT_DWORD),     $(TypesSupported)   }  +
-              }
-
-      shell "registry.inf"  MakeServicesEntry $(ServiceNode)      +
-                                              $(ServicesValues)   +
-                                              $(ParametersValues) +
-                                              $(DeviceValues)     +
-                                              $(EventLogValues)   +
-                                              Parameters
-
-      Ifint $($ShellCode) != $(!SHELL_CODE_OK)
-        Debug-Output "HVMOUSE.INF: Couldn't execute MakeServicesEntry in registry.inf"
-        goto errorconfig
-      Endif
-      Ifstr(i) $($R0) != STATUS_SUCCESSFUL
-        Debug-Output "HVMOUSE.INF: MakeServicesEntry failed for pointer"
-        goto errorconfig
-      Endif
-    EndForListDo
 
     ;
     ; Configure pointer port service entry.
@@ -602,22 +538,12 @@ finish_InstallOption = +
 
 
 [Install-AddCopyOption]
-  ; Core drivers.
-  ForListDo ^(Files-HvCoreDrivers, 0)
-    AddSectionKeyFileToCopyList Files-HvCoreDrivers            +
-                                $($)                           +
-                                $(SrcDir)                      +
-                                $(!STF_WINDOWSSYSPATH)\drivers
-  EndForListDo
-
   ; Mouse port driver.
-  AddSectionKeyFileToCopyList   Files-MousePortDrivers         +
-                                $(PortDriver)                  +
-                                $(SrcDir)mouse                +
+  AddSectionKeyFileToCopyList   Files-MousePortDrivers        +
+                                $(PortDriver)                 +
+                                $(SrcDir)                     +
                                 $(!STF_WINDOWSSYSPATH)\drivers
-
   exit
-
 
 [Install-DoCopyOption]
   ;
@@ -640,7 +566,7 @@ finish_InstallOption = +
   ProText2     = "To:"
 
 [StringsENG]
-  String1 = "Hyper-V Mouse"
+  String1 = "Hyper-V Virtual Mouse"
   String2 = "Please enter the full path to the Hyper-V "+
             "driver files.  Then choose Continue."
 
@@ -664,6 +590,3 @@ finish_InstallOption = +
 
 [Files-MousePortDrivers]
   hvmouse = 1, hvmouse.sys
-
-[Files-HvCoreDrivers]
-  hvvmbus = 1, hvvmbus.sys
