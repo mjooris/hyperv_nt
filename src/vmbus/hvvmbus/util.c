@@ -223,13 +223,13 @@ HYPERV_API
 BOOLEAN
 HvWaitEvent(
   IN PHV_EVENT  Event,
-  IN ULONG      MsToWait
+  IN LONG       MsToWait
   )
 {
   LARGE_INTEGER timeout;
   NTSTATUS      ntStatus;
 
-  timeout.QuadPart = -(MsToWait * 10000LL);
+  timeout.QuadPart = -(MsToWait * 10000L);
   ntStatus = KeWaitForSingleObject(
     &Event->Event,
     Executive,
@@ -259,12 +259,12 @@ HYPERV_API
 BOOLEAN
 HvSetTimer(
   IN PHV_TIMER  Timer,
-  IN ULONG      MsToWait
+  IN LONG       MsToWait
   )
 {
   LARGE_INTEGER dueTime;
 
-  dueTime.QuadPart = -(MsToWait * 10000LL);
+  dueTime.QuadPart = -(MsToWait * 10000L);
   return KeSetTimer(&Timer->Timer, dueTime, &Timer->Dpc);
 }
 

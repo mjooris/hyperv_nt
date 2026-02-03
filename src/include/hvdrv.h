@@ -135,7 +135,7 @@ HYPERV_API
 BOOLEAN
 HvWaitEvent(
   IN PHV_EVENT  Event,
-  IN ULONG      MsToWait
+  IN LONG       MsToWait
   );
 
 /// @brief Sets up a timer object.
@@ -158,7 +158,7 @@ HYPERV_API
 BOOLEAN
 HvSetTimer(
   IN PHV_TIMER  Timer,
-  IN ULONG      MsToWait
+  IN LONG       MsToWait
   );
 
 /// @brief Cancels the timer object before the timer interval, if any, expires.
