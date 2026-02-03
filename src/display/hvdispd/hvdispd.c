@@ -7,6 +7,9 @@
 
 #include "hvdispd.h"
 
+//
+// Display driver function table.
+//
 static DRVFN mHvDispDrvFuncTable[] = {
   { INDEX_DrvEnablePDEV,            (PFN) DrvEnablePDEV       },
   { INDEX_DrvCompletePDEV,          (PFN) DrvCompletePDEV     },
@@ -27,7 +30,7 @@ DrvEnableDriver(
   OUT DRVENABLEDATA   *pded
   )
 {
-  HvDispDrvDbgPrint(1, "Enable driver (ver: 0x%X, sz: 0x%X)", iEngineVersion, cj);
+  HvDebugPrint(1, "Enable driver (ver: 0x%X, sz: 0x%X)", iEngineVersion, cj);
 
   //
   // Populate the driver enable data.
@@ -81,24 +84,24 @@ DrvEnablePDEV(
   GDIINFO         gdiInfo;
   DEVINFO         devInfo;
 
-  HvDispDrvDbgPrint(1, "Enable PDEV (mode: 0x%X, handle: 0x%X)", pdm, hDriver);
+  HvDebugPrint(1, "Enable PDEV (mode: 0x%X, handle: 0x%X)", pdm, hDriver);
 
   //
   // Allocate the physical device data and store the screen handle.
   //
   hvDispPdev = (PHV_DISP_PDEV) ALLOC_BUFFER(sizeof (*hvDispPdev));
   if (hvDispPdev == NULL) {
-    HvDispDrvDbgPrint(0, "Failed to allocate driver data");
+    HvDebugPrint(0, "Failed to allocate driver data");
     return NULL;
   }
   memset(hvDispPdev, 0, sizeof (*hvDispPdev));
   hvDispPdev->DriverHandle = hDriver;
 
   //
-  // Initialize the driver data.
+  // Initialize the screen data.
   //
-  if (!HvpDispDrvInit(hvDispPdev, pdm, &gdiInfo, &devInfo)) {
-    HvDispDrvDbgPrint(0, "Failed to initialize driver data");
+  if (!HvpDispDrvInitScreen(hvDispPdev, pdm, &gdiInfo, &devInfo)) {
+    HvDebugPrint(0, "Failed to initialize driver data");
     FREE_BUFFER(hvDispPdev);
     return NULL;
   }
@@ -106,15 +109,15 @@ DrvEnablePDEV(
   //
   // Initialize pointer data.
   //
-  if (!HvpDispDrvInitPointer(hvDispPdev, &devInfo)) {
-    HvDispDrvDbgPrint(0, "Failed to initialize pointer data");
+  if (!HvpDispdInitPointer(hvDispPdev, &devInfo)) {
+    HvDebugPrint(0, "Failed to initialize pointer data");
   }
 
   //
   // Initialize the palette data.
   //
-  if (!HvpDispDInitPalette(hvDispPdev, &devInfo)) {
-    HvDispDrvDbgPrint(0, "Failed to initialize palette data");
+  if (!HvpDispdInitPalette(hvDispPdev, &devInfo)) {
+    HvDebugPrint(0, "Failed to initialize palette data");
     FREE_BUFFER(hvDispPdev);
     return NULL;
   }
@@ -135,7 +138,7 @@ DrvCompletePDEV(
   IN HDEV     hdev
   )
 {
-  HvDispDrvDbgPrint(1, "Complete PDEV (hpdev: 0x%X, hdev: 0x%X)", dhpdev, hdev);
+  HvDebugPrint(1, "Complete PDEV (hpdev: 0x%X, hdev: 0x%X)", dhpdev, hdev);
   ((PHV_DISP_PDEV) dhpdev)->EngineHdev = hdev;
 }
 
@@ -145,8 +148,8 @@ DrvDisablePDEV(
   IN DHPDEV   dhpdev
   )
 {
-  HvDispDrvDbgPrint(1, "Disable PDEV (hpdev: 0x%X)", dhpdev);
-  HvpDispDFreePalette((PHV_DISP_PDEV) dhpdev);
+  HvDebugPrint(1, "Disable PDEV (hpdev: 0x%X)", dhpdev);
+  HvpDispdFreePalette((PHV_DISP_PDEV) dhpdev);
   FREE_BUFFER(dhpdev);
 }
 
@@ -162,12 +165,12 @@ DrvEnableSurface(
   ULONG           bitmapType;
   FLONG           hooks;
 
-  HvDispDrvDbgPrint(1, "Enable surface (hpdev: 0x%X)", dhpdev);
+  HvDebugPrint(1, "Enable surface (hpdev: 0x%X)", dhpdev);
 
   hvDispPdev = (PHV_DISP_PDEV) dhpdev;
 
-  if (!HvpDispDrvInitSurface(hvDispPdev, TRUE)) {
-    HvDispDrvDbgPrint(0, "Failed to initialize the surface");
+  if (!HvpDispdInitSurface(hvDispPdev, TRUE)) {
+    HvDebugPrint(0, "Failed to initialize the surface");
     return NULL;
   }
 
@@ -193,7 +196,7 @@ DrvEnableSurface(
     hvDispPdev->FramebufferBase
   );
   if (hsurf == NULL) {
-    HvDispDrvDbgPrint(0, "Failed to create bitmap");
+    HvDebugPrint(0, "Failed to create bitmap");
     return NULL;
   }
 
@@ -201,12 +204,12 @@ DrvEnableSurface(
   // Associate the bitmap with the engine.
   //
   if (!EngAssociateSurface(hsurf, hvDispPdev->EngineHdev, hooks)) {
-    HvDispDrvDbgPrint(0, "Failed to associate bitmap");
+    HvDebugPrint(0, "Failed to associate bitmap");
     EngDeleteSurface(hsurf);
     return NULL;
   }
 
-  HvDispDrvDbgPrint(1, "Created surface: 0x%X", hsurf);
+  HvDebugPrint(1, "Created surface: 0x%X", hsurf);
 
   hvDispPdev->EngineHsurf = hsurf;
   return hsurf;
@@ -220,12 +223,12 @@ DrvDisableSurface(
 {
   PHV_DISP_PDEV hvDispPdev;
 
-  HvDispDrvDbgPrint(1, "Disable surface (hpdev: 0x%X)", dhpdev);
+  HvDebugPrint(1, "Disable surface (hpdev: 0x%X)", dhpdev);
 
   hvDispPdev = (PHV_DISP_PDEV) dhpdev;
 
   EngDeleteSurface(hvDispPdev->EngineHsurf);
-  HvpDispDrvDeleteSurface(hvDispPdev);
+  HvpDispdDeleteSurface(hvDispPdev);
   hvDispPdev->EngineHsurf = NULL;
 }
 
@@ -244,7 +247,7 @@ DrvAssertMode(
   DWORD         returnedLength;
   DWORD         result;
 
-  HvDispDrvDbgPrint(1, "Assert %u (hpdev: 0x%X)", bEnable, dhpdev);
+  HvDebugPrint(1, "Assert %u (hpdev: 0x%X)", bEnable, dhpdev);
 
   hvDispPdev = (PHV_DISP_PDEV) dhpdev;
 
@@ -252,7 +255,7 @@ DrvAssertMode(
 #ifndef HV_NT3_DISPLAY_DRV
     return
 #endif
-    HvpDispDrvInitSurface(hvDispPdev, FALSE);
+    HvpDispdInitSurface(hvDispPdev, FALSE);
   } else {
     result = DEVIOCONTROL(
       hvDispPdev->DriverHandle,
@@ -264,7 +267,7 @@ DrvAssertMode(
       &returnedLength
     );
     if (!DEVIOCONTROL_SUCCESS(result)) {
-      HvDispDrvDbgPrint(0, "Failed to reset device (0x%X)", result);
+      HvDebugPrint(0, "Failed to reset device (0x%X)", result);
 #ifndef HV_NT3_DISPLAY_DRV
       return FALSE;
 #endif
@@ -291,14 +294,14 @@ DrvGetModes(
   ULONG                     modeInfoLength;
   ULONG                     numOutputModes;
 
-  HvDispDrvDbgPrint(1, "Get modes (h: 0x%X, sz: 0x%X)", hDriver, cjSize);
+  HvDebugPrint(1, "Get modes (h: 0x%X, sz: 0x%X)", hDriver, cjSize);
 
   //
   // Get the available modes from the miniport.
   //
-  numModes = HvpDispDrvGetAvailableModes(hDriver, &modeInfo, &modeInfoLength);
+  numModes = HvpDispdGetAvailableModes(hDriver, &modeInfo, &modeInfoLength);
   if (numModes == 0) {
-    HvDispDrvDbgPrint(0, "Failed to get available modes");
+    HvDebugPrint(0, "Failed to get available modes");
     return 0;
   }
 
@@ -362,8 +365,8 @@ DrvSetPointerShape(
   BOOL            ptrSetResult;
   DWORD           result;
 
-  HvDispDrvDbgPrint(2, "Set pointer (surf: 0x%X, mask: 0x%X, color: 0x%X)", pso, psoMask, psoColor);
-  HvDispDrvDbgPrint(2, "            (x: %d, y: %d, hx: %d, hy: %d, fl: 0x%X)", x, y, xHot, yHot, fl);
+  HvDebugPrint(2, "Set pointer (surf: 0x%X, mask: 0x%X, color: 0x%X)", pso, psoMask, psoColor);
+  HvDebugPrint(2, "            (x: %d, y: %d, hx: %d, hy: %d, fl: 0x%X)", x, y, xHot, yHot, fl);
 
   hvDispPdev = (PHV_DISP_PDEV) pso->dhpdev;
 
@@ -388,7 +391,7 @@ DrvSetPointerShape(
       &returnedLength
     );
     if (!DEVIOCONTROL_SUCCESS(result)) {
-      HvDispDrvDbgPrint(0, "Failed to disable pointer");
+      HvDebugPrint(0, "Failed to disable pointer");
     }
 
     return SPS_DECLINE;
@@ -397,7 +400,7 @@ DrvSetPointerShape(
   //
   // Set the pointer shape.
   //
-  ptrSetResult = HvpDispDrvSetPointer(
+  ptrSetResult = HvpDispdSetPointer(
     hvDispPdev,
     psoMask,
     psoColor,
@@ -409,7 +412,7 @@ DrvSetPointerShape(
     fl
   );
   if (!ptrSetResult) {
-    HvDispDrvDbgPrint(0, "Failed to set pointer shape");
+    HvDebugPrint(0, "Failed to set pointer shape");
     if (hvDispPdev->PointerHwActive) {
       hvDispPdev->PointerHwActive = FALSE;
       result = DEVIOCONTROL(
@@ -422,7 +425,7 @@ DrvSetPointerShape(
         &returnedLength
       );
       if (!DEVIOCONTROL_SUCCESS(result)) {
-        HvDispDrvDbgPrint(0, "Failed to disable pointer");
+        HvDebugPrint(0, "Failed to disable pointer");
       }
     }
 
@@ -447,7 +450,7 @@ DrvMovePointer(
   DWORD                   returnedLength;
   DWORD                   result;
 
-  HvDispDrvDbgPrint(3, "Move pointer (s: 0x%X, x: %d, y: %d, r: 0x%X)", pso, x, y, prcl);
+  HvDebugPrint(3, "Move pointer (s: 0x%X, x: %d, y: %d, r: 0x%X)", pso, x, y, prcl);
 
   hvDispPdev = (PHV_DISP_PDEV) pso->dhpdev;
 
@@ -465,7 +468,7 @@ DrvMovePointer(
       &returnedLength
     );
     if (!DEVIOCONTROL_SUCCESS(result)) {
-      HvDispDrvDbgPrint(0, "Failed to disable pointer");
+      HvDebugPrint(0, "Failed to disable pointer");
     }
   } else {
     //
@@ -484,7 +487,7 @@ DrvMovePointer(
       &returnedLength
     );
     if (!DEVIOCONTROL_SUCCESS(result)) {
-      HvDispDrvDbgPrint(0, "Failed to set pointer position");
+      HvDebugPrint(0, "Failed to set pointer position");
     }
   }
 }

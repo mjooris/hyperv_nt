@@ -16,7 +16,7 @@
 ULONG gDebugLevel = 0;
 
 VOID
-HvpDispDrvDbgPrint(
+HvpDispdDebugPrint(
   IN ULONG DebugPrintLevel,
   IN PCHAR DebugMessage,
   ...

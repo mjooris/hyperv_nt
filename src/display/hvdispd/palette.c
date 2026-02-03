@@ -8,7 +8,7 @@
 #include "hvdispd.h"
 
 BOOL
-HvpDispDInitPalette(
+HvpDispdInitPalette(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN PDEVINFO       DevInfo
   )
@@ -25,7 +25,7 @@ HvpDispDInitPalette(
     HvDispPdev->CurrentBlueMask
   );
   if (HvDispPdev->PaletteHandle == NULL) {
-    HvDispDrvDbgPrint(0, "Failed to initialize non-indexed palette");
+    HvDebugPrint(0, "Failed to initialize non-indexed palette");
     return FALSE;
   }
 
@@ -34,7 +34,7 @@ HvpDispDInitPalette(
 }
 
 VOID
-HvpDispDFreePalette(
+HvpDispdFreePalette(
   IN PHV_DISP_PDEV  HvDispPdev
   )
 {

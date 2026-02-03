@@ -97,15 +97,15 @@ typedef struct {
 extern ULONG gDebugLevel;
 
 VOID
-HvpDispDrvDbgPrint(
+HvpDispdDebugPrint(
   IN ULONG DebugPrintLevel,
   IN PCHAR DebugMessage,
   ...
   );
 
-#define HvDispDrvDbgPrint(level, fmt, ...) { HvpDispDrvDbgPrint(level, __FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
+#define HvDebugPrint(level, fmt, ...) { HvpDispdDebugPrint(level, __FUNCTION__ "(): " fmt "\n", ##__VA_ARGS__); }
 #else
-#define HvDispDrvDbgPrint(level, fmt, ...)
+#define HvDebugPrint(level, fmt, ...)
 #endif
 
 //
@@ -113,13 +113,13 @@ HvpDispDrvDbgPrint(
 //
 
 BOOL
-HvpDispDInitPalette(
+HvpDispdInitPalette(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN PDEVINFO       DevInfo
   );
 
 VOID
-HvpDispDFreePalette(
+HvpDispdFreePalette(
   IN PHV_DISP_PDEV  HvDispPdev
   );
 
@@ -128,13 +128,13 @@ HvpDispDFreePalette(
 //
 
 BOOL
-HvpDispDrvCopyMonoPointer(
+HvpDispdCopyMonoPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN SURFOBJ        *SurfaceMask
   );
 
 BOOL
-HvpDispDrvCopyColorPointer(
+HvpDispdCopyColorPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN SURFOBJ        *SurfaceMask,
   IN SURFOBJ        *SurfaceColor,
@@ -142,7 +142,7 @@ HvpDispDrvCopyColorPointer(
   );
 
 BOOL
-HvpDispDrvSetPointer(
+HvpDispdSetPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN SURFOBJ        *SurfaceMask,
   IN SURFOBJ        *SurfaceColor,
@@ -155,7 +155,7 @@ HvpDispDrvSetPointer(
   );
 
 BOOL
-HvpDispDrvInitPointer(
+HvpDispdInitPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN PDEVINFO       DevInfo
   );
@@ -164,25 +164,25 @@ HvpDispDrvInitPointer(
 // Screen functions.
 //
 ULONG
-HvpDispDrvGetAvailableModes(
+HvpDispdGetAvailableModes(
   IN  HANDLE                    DriverHandle,
   OUT PVIDEO_MODE_INFORMATION   *ModeInfo,
   OUT ULONG                     *ModeInfoLength
   );
 
 BOOL
-HvpDispDrvInitSurface(
+HvpDispdInitSurface(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN BOOL           First
   );
 
 VOID
-HvpDispDrvDeleteSurface(
+HvpDispdDeleteSurface(
   IN PHV_DISP_PDEV  HvDispPdev
   );
 
 BOOL
-HvpDispDrvInit(
+HvpDispDrvInitScreen(
   IN  PHV_DISP_PDEV HvDispPdev,
   IN  PDEVMODEW     DevMode,
   OUT GDIINFO       *GdiInfo,

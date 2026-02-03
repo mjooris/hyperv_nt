@@ -8,7 +8,7 @@
 #include "hvdispd.h"
 
 BOOL
-HvpDispDrvCopyMonoPointer(
+HvpDispdCopyMonoPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN SURFOBJ        *SurfaceMask
   )
@@ -30,14 +30,14 @@ HvpDispDrvCopyMonoPointer(
   height       = SurfaceMask->sizlBitmap.cy / 2;
   widthInBytes = (width + 7) / 8;
 
-  HvDispDrvDbgPrint(2, "Monochrome pointer: %ux%u (stride: 0x%X) delta: %d, fmt: 0x%X, type: 0x%X, bmp: 0x%X",
+  HvDebugPrint(2, "Monochrome pointer: %ux%u (stride: 0x%X) delta: %d, fmt: 0x%X, type: 0x%X, bmp: 0x%X",
     width, height, widthInBytes, SurfaceMask->lDelta, SurfaceMask->iBitmapFormat, SurfaceMask->iType, SurfaceMask->fjBitmap);
 
   //
   // Ensure the pointer is not too large for the buffer.
   //
   if ((width > HvDispPdev->PointerCaps.MaxWidth) || (height > HvDispPdev->PointerCaps.MaxHeight)) {
-    HvDispDrvDbgPrint(0, "Invalid monochrome pointer size");
+    HvDebugPrint(0, "Invalid monochrome pointer size");
     return FALSE;
   }
 
@@ -45,7 +45,7 @@ HvpDispDrvCopyMonoPointer(
   // Ensure pointer is in the right format.
   //
   if ((SurfaceMask->iBitmapFormat != BMF_1BPP) || (SurfaceMask->iType != STYPE_BITMAP)) {
-    HvDispDrvDbgPrint(0, "Invalid monochrome pointer format");
+    HvDebugPrint(0, "Invalid monochrome pointer format");
     return FALSE;
   }
 
@@ -81,7 +81,7 @@ HvpDispDrvCopyMonoPointer(
 }
 
 BOOL
-HvpDispDrvCopyColorPointer(
+HvpDispdCopyColorPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN SURFOBJ        *SurfaceMask,
   IN SURFOBJ        *SurfaceColor,
@@ -108,18 +108,18 @@ HvpDispDrvCopyColorPointer(
   height       = SurfaceColor->sizlBitmap.cy;
   widthInBytes = SurfaceColor->lDelta;
 
-  HvDispDrvDbgPrint(2, "Color pointer: %ux%u (stride: 0x%X) mdelta: %d, mfmt: 0x%X, mtype: 0x%X, mbmp: 0x%X",
+  HvDebugPrint(2, "Color pointer: %ux%u (stride: 0x%X) mdelta: %d, mfmt: 0x%X, mtype: 0x%X, mbmp: 0x%X",
     width, height, widthInBytes, SurfaceMask->lDelta, SurfaceMask->iBitmapFormat, SurfaceMask->iType, SurfaceMask->fjBitmap);
-  HvDispDrvDbgPrint(2, "  cdelta: %d, cfmt: 0x%X, ctype: 0x%X, cbmp: 0x%X",
+  HvDebugPrint(2, "  cdelta: %d, cfmt: 0x%X, ctype: 0x%X, cbmp: 0x%X",
     SurfaceColor->lDelta, SurfaceColor->iBitmapFormat, SurfaceColor->iType, SurfaceColor->fjBitmap);
-  HvDispDrvDbgPrint(2, "  xlate fl: 0x%X, srcType: 0x%X, dstType: 0x%X, entries: %u",
+  HvDebugPrint(2, "  xlate fl: 0x%X, srcType: 0x%X, dstType: 0x%X, entries: %u",
     TranslateColor->flXlate, TranslateColor->iSrcType, TranslateColor->iDstType, TranslateColor->cEntries);
 
   //
   // Ensure the pointer is not too large for the buffer.
   //
   if ((width > HvDispPdev->PointerCaps.MaxWidth) || (height > HvDispPdev->PointerCaps.MaxHeight)) {
-    HvDispDrvDbgPrint(0, "Invalid color pointer size");
+    HvDebugPrint(0, "Invalid color pointer size");
     return FALSE;
   }
 
@@ -129,7 +129,7 @@ HvpDispDrvCopyColorPointer(
   if ((SurfaceMask->sizlBitmap.cx != width) || ((SurfaceMask->sizlBitmap.cy / 2) != height) ||
     (SurfaceMask->iBitmapFormat != BMF_1BPP) || (SurfaceMask->iType != STYPE_BITMAP) ||
     (SurfaceColor->iType != STYPE_BITMAP)) {
-    HvDispDrvDbgPrint(0, "Invalid color pointer format");
+    HvDebugPrint(0, "Invalid color pointer format");
     return FALSE;
   }
 
@@ -137,7 +137,7 @@ HvpDispDrvCopyColorPointer(
   // TODO: Handle source smaller than 32-bits.
   //
   if (SurfaceColor->iBitmapFormat != BMF_32BPP) {
-    HvDispDrvDbgPrint(0, "Non-32 bpp pointer");
+    HvDebugPrint(0, "Non-32 bpp pointer");
     return FALSE;
   }
 
@@ -215,7 +215,7 @@ HvpDispDrvCopyColorPointer(
 }
 
 BOOL
-HvpDispDrvSetPointer(
+HvpDispdSetPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN SURFOBJ        *SurfaceMask,
   IN SURFOBJ        *SurfaceColor,
@@ -245,13 +245,13 @@ HvpDispDrvSetPointer(
   //
   HvDispPdev->PointerAttrs->Flags = 0;
   if (SurfaceColor != NULL) {
-    if ((HvDispPdev->PointerCaps.Flags & VIDEO_MODE_COLOR_POINTER) && HvpDispDrvCopyColorPointer(HvDispPdev, SurfaceMask, SurfaceColor, TranslateColor)) {
+    if ((HvDispPdev->PointerCaps.Flags & VIDEO_MODE_COLOR_POINTER) && HvpDispdCopyColorPointer(HvDispPdev, SurfaceMask, SurfaceColor, TranslateColor)) {
       HvDispPdev->PointerAttrs->Flags |= VIDEO_MODE_COLOR_POINTER;
     } else {
       return FALSE;
     }
   } else {
-    if ((HvDispPdev->PointerCaps.Flags & VIDEO_MODE_MONO_POINTER) && HvpDispDrvCopyMonoPointer(HvDispPdev, SurfaceMask)) {
+    if ((HvDispPdev->PointerCaps.Flags & VIDEO_MODE_MONO_POINTER) && HvpDispdCopyMonoPointer(HvDispPdev, SurfaceMask)) {
       HvDispPdev->PointerAttrs->Flags |= VIDEO_MODE_MONO_POINTER;
     } else {
       return FALSE;
@@ -289,7 +289,7 @@ HvpDispDrvSetPointer(
     &returnedLength
   );
   if (!DEVIOCONTROL_SUCCESS(result)) {
-    HvDispDrvDbgPrint(0, "Failed to set pointer attributes (0x%X)", result);
+    HvDebugPrint(0, "Failed to set pointer attributes (0x%X)", result);
     return FALSE;
   }
 
@@ -297,7 +297,7 @@ HvpDispDrvSetPointer(
 }
 
 BOOL
-HvpDispDrvInitPointer(
+HvpDispdInitPointer(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN PDEVINFO       DevInfo
   )
@@ -324,7 +324,7 @@ HvpDispDrvInitPointer(
     &returnedLength
   );
   if (!DEVIOCONTROL_SUCCESS(result)) {
-    HvDispDrvDbgPrint(0, "Failed to query pointer capabilities (0x%X)", result);
+    HvDebugPrint(0, "Failed to query pointer capabilities (0x%X)", result);
     return FALSE;
   }
 

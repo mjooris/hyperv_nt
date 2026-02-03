@@ -24,7 +24,7 @@ const DEVINFO mHvDispDrvDevInfo = {
 };
 
 ULONG
-HvpDispDrvGetAvailableModes(
+HvpDispdGetAvailableModes(
   IN  HANDLE                    DriverHandle,
   OUT PVIDEO_MODE_INFORMATION   *ModeInfo,
   OUT ULONG                     *ModeInfoLength
@@ -48,7 +48,7 @@ HvpDispDrvGetAvailableModes(
     &returnedLength
   );
   if (!DEVIOCONTROL_SUCCESS(result)) {
-    HvDispDrvDbgPrint(0, "Failed to get number of available modes (0x%X)", result);
+    HvDebugPrint(0, "Failed to get number of available modes (0x%X)", result);
     return 0;
   }
 
@@ -58,7 +58,7 @@ HvpDispDrvGetAvailableModes(
   *ModeInfoLength = modes.ModeInformationLength;
   *ModeInfo       = (PVIDEO_MODE_INFORMATION) ALLOC_BUFFER(modes.NumModes * modes.ModeInformationLength);
   if (*ModeInfo == NULL) {
-    HvDispDrvDbgPrint(0, "Failed to allocate mode information");
+    HvDebugPrint(0, "Failed to allocate mode information");
     return 0;
   }
 
@@ -75,7 +75,7 @@ HvpDispDrvGetAvailableModes(
     &returnedLength
   );
   if (!DEVIOCONTROL_SUCCESS(result)) {
-    HvDispDrvDbgPrint(0, "Failed to get available modes (0x%X)", result);
+    HvDebugPrint(0, "Failed to get available modes (0x%X)", result);
 
     FREE_BUFFER(*ModeInfo);
     *ModeInfo = NULL;
@@ -102,7 +102,7 @@ HvpDispDrvGetAvailableModes(
 }
 
 BOOL
-HvpDispDrvInitSurface(
+HvpDispdInitSurface(
   IN PHV_DISP_PDEV  HvDispPdev,
   IN BOOL           MapMemory
   )
@@ -127,7 +127,7 @@ HvpDispDrvInitSurface(
     &returnedLength
   );
   if (!DEVIOCONTROL_SUCCESS(result)) {
-    HvDispDrvDbgPrint(0, "Failed to set mode index %u (0x%X)", HvDispPdev->CurrentModeIndex, result);
+    HvDebugPrint(0, "Failed to set mode index %u (0x%X)", HvDispPdev->CurrentModeIndex, result);
     return FALSE;
   }
 
@@ -147,17 +147,17 @@ HvpDispDrvInitSurface(
       &returnedLength
     );
     if (!DEVIOCONTROL_SUCCESS(result)) {
-      HvDispDrvDbgPrint(0, "Failed to map video memory (0x%X)", result);
+      HvDebugPrint(0, "Failed to map video memory (0x%X)", result);
       return FALSE;
     }
 
     HvDispPdev->FramebufferBase   = videoMemoryInfo.FrameBufferBase;
     HvDispPdev->FramebufferLength = videoMemoryInfo.VideoRamLength;
     if (videoMemoryInfo.FrameBufferBase != videoMemoryInfo.VideoRamBase) {
-      HvDispDrvDbgPrint(0, "Invalid framebuffer base");
+      HvDebugPrint(0, "Invalid framebuffer base");
       return FALSE;
     }
-    HvDispDrvDbgPrint(1, "Mapped video memory to 0x%X", HvDispPdev->FramebufferBase);
+    HvDebugPrint(1, "Mapped video memory to 0x%X", HvDispPdev->FramebufferBase);
 
     //
     // Allocate pointer buffer.
@@ -174,7 +174,7 @@ HvpDispDrvInitSurface(
     HvDispPdev->PointerAttrsLength = sizeof (*HvDispPdev->PointerAttrs) + ((sizeof (UCHAR) * maxPtrWidth * maxPtrHeight) * 2);
     HvDispPdev->PointerAttrs = (PVIDEO_POINTER_ATTRIBUTES) ALLOC_BUFFER(HvDispPdev->PointerAttrsLength);
     if (HvDispPdev->PointerAttrs == NULL) {
-      HvDispDrvDbgPrint(0, "Failed to allocate pointer buffer");
+      HvDebugPrint(0, "Failed to allocate pointer buffer");
       return FALSE;
     }
   }
@@ -183,7 +183,7 @@ HvpDispDrvInitSurface(
 }
 
 VOID
-HvpDispDrvDeleteSurface(
+HvpDispdDeleteSurface(
   IN PHV_DISP_PDEV  HvDispPdev
   )
 {
@@ -202,12 +202,12 @@ HvpDispDrvDeleteSurface(
     &returnedLength
   );
   if (!DEVIOCONTROL_SUCCESS(result)) {
-    HvDispDrvDbgPrint(0, "Failed to unmap video memory (0x%X)", result);
+    HvDebugPrint(0, "Failed to unmap video memory (0x%X)", result);
   }
 }
 
 BOOL
-HvpDispDrvInit(
+HvpDispDrvInitScreen(
   IN  PHV_DISP_PDEV HvDispPdev,
   IN  PDEVMODEW     DevMode,
   OUT GDIINFO       *GdiInfo,
@@ -224,7 +224,7 @@ HvpDispDrvInit(
   //
   // Get the modes from the miniport driver.
   //
-  numModes = HvpDispDrvGetAvailableModes(HvDispPdev->DriverHandle, &modeInfo, &modeInfoLength);
+  numModes = HvpDispdGetAvailableModes(HvDispPdev->DriverHandle, &modeInfo, &modeInfoLength);
   if (numModes == 0) {
     return FALSE;
   }
@@ -234,10 +234,11 @@ HvpDispDrvInit(
   //
   if ((DevMode->dmPelsWidth == 0) && (DevMode->dmPelsHeight == 0) && (DevMode->dmBitsPerPel == 0) && (DevMode->dmDisplayFrequency == 0)) {
     useDefaultMode = TRUE;
-    HvDispDrvDbgPrint(1, "Using default mode");
+    HvDebugPrint(1, "No requested mode, using default");
   } else {
     useDefaultMode = FALSE;
-    HvDispDrvDbgPrint(1, "Using mode: %ux%ux%u", DevMode->dmPelsWidth, DevMode->dmPelsHeight, DevMode->dmBitsPerPel);
+    HvDebugPrint(1, "Requested mode: %ux%ux%u @ %uHz",
+      DevMode->dmPelsWidth, DevMode->dmPelsHeight, DevMode->dmBitsPerPel, DevMode->dmDisplayFrequency);
   }
 
   modeMatch = NULL;
@@ -256,11 +257,11 @@ HvpDispDrvInit(
   }
 
   if (modeMatch == NULL) {
-    HvDispDrvDbgPrint(0, "Failed to match requested display mode");
+    HvDebugPrint(0, "Failed to match requested display mode");
     FREE_BUFFER(modeInfo);
     return FALSE;
   }
-  HvDispDrvDbgPrint(1, "Matched mode: %ux%ux%u", modePtr->VisScreenWidth, modePtr->VisScreenHeight, modePtr->BitsPerPlane);
+  HvDebugPrint(1, "Matched mode: %ux%ux%u", modePtr->VisScreenWidth, modePtr->VisScreenHeight, modePtr->BitsPerPlane);
 
   //
   // Store current mode info.
