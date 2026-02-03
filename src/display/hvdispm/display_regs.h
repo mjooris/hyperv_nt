@@ -1,12 +1,12 @@
 //
-// hyperv_disp.h
+// display_regs.h
 // Hyper-V display definitions
 //
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#ifndef _HV_HYPERV_DISPLAY_
-#define _HV_HYPERV_DISPLAY_
+#ifndef _HV_DISPLAY_REGS_
+#define _HV_DISPLAY_REGS_
 
 #pragma pack(push, 1)
 

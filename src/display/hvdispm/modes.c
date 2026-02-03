@@ -45,7 +45,7 @@ HV_DISPLAY_MODE gHvDisplayModes[] = {
 ULONG gHvDisplayModeCount = ARRSIZE(gHvDisplayModes);
 
 ULONG
-HvpDispMGetModeMask(
+HvpDispmGetModeMask(
   IN UCHAR            BitsPerPixel,
   IN HV_COLOR_CHANNEL Channel
   )
@@ -75,7 +75,7 @@ HvpDispMGetModeMask(
 }
 
 VOID
-HvpDispMFillModeInformation(
+HvpDispmFillModeInformation(
   IN PVIDEO_MODE_INFORMATION  ModeInfo,
   IN PHV_DISPLAY_MODE         DisplayMode,
   IN ULONG                    Index
@@ -102,9 +102,9 @@ HvpDispMFillModeInformation(
   ModeInfo->NumberGreenBits = 8;
   ModeInfo->NumberBlueBits  = 8;
 
-  ModeInfo->RedMask   = HvpDispMGetModeMask(DisplayMode->BitsPerPixel, HvColorRed);
-  ModeInfo->GreenMask = HvpDispMGetModeMask(DisplayMode->BitsPerPixel, HvColorGreen);
-  ModeInfo->BlueMask  = HvpDispMGetModeMask(DisplayMode->BitsPerPixel, HvColorBlue);
+  ModeInfo->RedMask   = HvpDispmGetModeMask(DisplayMode->BitsPerPixel, HvColorRed);
+  ModeInfo->GreenMask = HvpDispmGetModeMask(DisplayMode->BitsPerPixel, HvColorGreen);
+  ModeInfo->BlueMask  = HvpDispmGetModeMask(DisplayMode->BitsPerPixel, HvColorBlue);
 
   ModeInfo->AttributeFlags  = VIDEO_MODE_GRAPHICS | VIDEO_MODE_COLOR;
 

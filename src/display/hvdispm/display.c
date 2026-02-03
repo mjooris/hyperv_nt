@@ -8,7 +8,7 @@
 #include "hvdispm.h"
 
 VOID
-HvpDispMChannelCallback(
+HvpDispmChannelCallback(
   IN HV_HANDLE        ChannelHandle,
   IN PHV_DISPLAY_DATA DispData
   )
@@ -88,13 +88,13 @@ HvpDispMChannelCallback(
            // hvpdispscre
           }
           if (message->FeatureChange.CursorPositionRequested) {
-            HvpDispMSetCursorPosition(DispData, &DispData->LastPointerPos, DispData->LastPointerVisible);
+            HvpDispmSetCursorPosition(DispData, &DispData->LastPointerPos, DispData->LastPointerVisible);
           }
           if (message->FeatureChange.CursorShapeRequested) {
-            HvpDispMSetCursorShape(DispData, NULL);
+            HvpDispmSetCursorShape(DispData, NULL);
           }
           if (message->FeatureChange.ScreenResolutionRequested) {
-            HvpDispMSetScreenResolution(DispData, DispData->CurrentMode);
+            HvpDispmSetScreenResolution(DispData, DispData->CurrentMode);
           }
         }
         break;
@@ -107,16 +107,16 @@ HvpDispMChannelCallback(
 }
 
 VOID
-HvpDispMRefreshTimerCallback(
+HvpDispmRefreshTimerCallback(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {
-  HvpDispMUpdateImageData(HvDispData);
+  HvpDispmUpdateImageData(HvDispData);
   HvSetTimer(&HvDispData->RefreshTimer, HV_DISPLAY_REFRESH_MS);
 }
 
 BOOLEAN
-HvpDispMSendVersion(
+HvpDispmSendVersion(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {
@@ -194,7 +194,7 @@ HvpDispMSendVersion(
 }
 
 BOOLEAN
-HvpDispMSetGraphicsMemory(
+HvpDispmSetGraphicsMemory(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {
@@ -247,7 +247,7 @@ HvpDispMSetGraphicsMemory(
 }
 
 BOOLEAN
-HvpDispMSetScreenResolution(
+HvpDispmSetScreenResolution(
   IN PHV_DISPLAY_DATA HvDispData,
   IN ULONG            Index
   )
@@ -297,7 +297,7 @@ HvpDispMSetScreenResolution(
 }
 
 BOOLEAN
-HvpDispMSetCursorPosition(
+HvpDispmSetCursorPosition(
   IN PHV_DISPLAY_DATA         HvDispData,
   IN PVIDEO_POINTER_POSITION  PointerPosition,
   IN BOOLEAN                  ShowPointer
@@ -337,7 +337,7 @@ HvpDispMSetCursorPosition(
 }
 
 BOOLEAN
-HvpDispMSetCursorShape(
+HvpDispmSetCursorShape(
   IN PHV_DISPLAY_DATA           HvDispData,
   IN PVIDEO_POINTER_ATTRIBUTES  PointerAttributes
   )
@@ -417,7 +417,7 @@ HvpDispMSetCursorShape(
 }
 
 BOOLEAN
-HvpDispMUpdateImageData(
+HvpDispmUpdateImageData(
   IN PHV_DISPLAY_DATA HvDispData
   )
 {

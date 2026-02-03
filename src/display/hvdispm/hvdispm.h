@@ -18,7 +18,7 @@
 
 #include "hvdrv.h"
 #include "vmbus.h"
-#include "hyperv_disp.h"
+#include "display_regs.h"
 
 //
 // Debug print function.
@@ -118,47 +118,47 @@ extern ULONG gHvDisplayModeCount;
 //
 
 VOID
-HvpDispMChannelCallback(
+HvpDispmChannelCallback(
   IN HV_HANDLE        ChannelHandle,
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 VOID
-HvpDispMRefreshTimerCallback(
+HvpDispmRefreshTimerCallback(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 BOOLEAN
-HvpDispMSendVersion(
+HvpDispmSendVersion(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 BOOLEAN
-HvpDispMSetGraphicsMemory(
+HvpDispmSetGraphicsMemory(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
 BOOLEAN
-HvpDispMSetScreenResolution(
+HvpDispmSetScreenResolution(
   IN PHV_DISPLAY_DATA HvDispData,
   IN ULONG            Index
   );
 
 BOOLEAN
-HvpDispMSetCursorPosition(
+HvpDispmSetCursorPosition(
   IN PHV_DISPLAY_DATA         HvDispData,
   IN PVIDEO_POINTER_POSITION  PointerPosition,
   IN BOOLEAN                  ShowPointer
   );
 
 BOOLEAN
-HvpDispMSetCursorShape(
+HvpDispmSetCursorShape(
   IN PHV_DISPLAY_DATA           HvDispData,
   IN PVIDEO_POINTER_ATTRIBUTES  PointerAttributes
   );
 
 BOOLEAN
-HvpDispMUpdateImageData(
+HvpDispmUpdateImageData(
   IN PHV_DISPLAY_DATA HvDispData
   );
 
@@ -167,13 +167,13 @@ HvpDispMUpdateImageData(
 //
 
 ULONG
-HvpDispMGetModeMask(
+HvpDispmGetModeMask(
   IN UCHAR            BitsPerPixel,
   IN HV_COLOR_CHANNEL Channel
   );
 
 VOID
-HvpDispMFillModeInformation(
+HvpDispmFillModeInformation(
   IN PVIDEO_MODE_INFORMATION  ModeInfo,
   IN PHV_DISPLAY_MODE         DisplayMode,
   IN ULONG                    Index
@@ -184,7 +184,7 @@ HvpDispMFillModeInformation(
 //
 
 VP_STATUS
-HvDispMHwFindAdapter(
+HvDispmFindAdapter(
   IN PVOID                    HwDeviceExtension,
   IN PVOID                    HwContext,
   IN PWSTR                    ArgumentString,
@@ -193,27 +193,21 @@ HvDispMHwFindAdapter(
   );
 
 BOOLEAN
-HvDispMHwInitialize(
+HvDispmInitialize(
   IN PVOID HwDeviceExtension
   );
 
 BOOLEAN
-HvDispMHwStartIO(
+HvDispmStartIO(
   IN PVOID                  HwDeviceExtension,
   IN PVIDEO_REQUEST_PACKET  RequestPacket
   );
 
 BOOLEAN
-HvDispMHwResetHw(
+HvDispmResetHw(
   IN PVOID HwDeviceExtension,
   IN ULONG Columns,
   IN ULONG Rows
-  );
-
-ULONG
-DriverEntry(
-  IN PVOID Context1,
-  IN PVOID Context2
   );
 
 #endif
