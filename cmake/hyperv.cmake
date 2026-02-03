@@ -23,7 +23,8 @@ set(HYPERV_COMPILE_DEFINITIONS "_X86_=1;i386=1;STD_CALL;WINNT=1")
 set(HYPERV_COMPILE_DEFINITIONS_DEBUG "DBG=1")
 
 set(HYPERV_COMPILE_FLAGS
-  "/X"
+  "/arch:IA32"  # Force IA32 mode (no SSE, etc)
+  "/X"    # Do not use system headers.
   "/GR-"  # Disables RTTI
   "/Gz"   # Use __stdcall calling convention
   "/GS-"  # Disable buffer security checks
@@ -31,7 +32,6 @@ set(HYPERV_COMPILE_FLAGS
   "/W3"   # Warning level 3
   "/WX"   # Treat warnings as errors
   "/FI${HYPERV_ADDITIONAL_FLAGS_FILE}" # Include file to disable RTC
- # "/O1"
 )
 
 string(REGEX REPLACE "/RTC(su|[1su])" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
