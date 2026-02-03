@@ -47,6 +47,7 @@ set(HYPERV_SYS_LINK_FLAGS
   "/OPT:REF"                # Optimize away unreferenced functions
   "/INCREMENTAL:NO"         # No incremental linking
   "/SUBSYSTEM:NATIVE,5.01"  # Link as native binary
+  "/SAFESEH:NO"
   "/MERGE:_TEXT=.text"
   "/MERGE:_PAGE=PAGE"
   "/NODEFAULTLIB"           # Don't link in the default CRT libraries
@@ -63,6 +64,7 @@ set(HYPERV_NT4_DISPLAY_DRIVER_LINK_FLAGS
   "/OPT:REF"                # Optimize away unreferenced functions
   "/INCREMENTAL:NO"         # No incremental linking
   "/SUBSYSTEM:NATIVE,5.01"  # Link as native binary
+  "/SAFESEH:NO"
   "/NODEFAULTLIB"           # Don't link in the default CRT libraries
   "/ENTRY:DrvEnableDriver"  # DrvEnableDriver is the entry point for NT4 display drivers.
   "/DYNAMICBASE:NO"         # No dynamic base.
@@ -79,6 +81,7 @@ set(HYPERV_NT3_DISPLAY_DRIVER_LINK_FLAGS
   "/OPT:REF"                # Optimize away unreferenced functions
   "/INCREMENTAL:NO"         # No incremental linking
   "/SUBSYSTEM:NATIVE,5.01"  # Link as native binary
+  "/SAFESEH:NO"
   "/NODEFAULTLIB"           # Don't link in the default CRT libraries
   "/NOENTRY"                # No entry point.
   "/DYNAMICBASE:NO"         # No dynamic base.
@@ -94,6 +97,7 @@ set(HYPERV_DLL_LINK_FLAGS
   "/OPT:ICF"          # Optimize COMDAT
   "/OPT:REF"          # Optimize away unreferenced functions
   "/INCREMENTAL:NO"   # No incremental linking
+  "/SAFESEH:NO"
   "/NODEFAULTLIB"     # Don't link in the default CRT libraries
   "/NOENTRY"          # No entry point.
   "/DYNAMICBASE:NO"   # No dynamic base.
