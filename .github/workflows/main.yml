@@ -17,7 +17,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: CI bootstrap DDK
+      - name: CI bootstrap SDK and DDK
         uses: actions/checkout@v6
         with:
           repository: Goldfish64/winnt-sdk-ddk-ci
@@ -25,11 +25,12 @@ jobs:
           path: sdk-ddk
           fetch-depth: 1
 
-      - name: Build drivers
-        run: |
-          cmake -S . -B build -DCMAKE_GENERATOR_PLATFORM=Win32
-          cmake --build build --config Debug --verbose
-          cmake --build build --config Release --verbose
+      - name: Prepare source
+        run: cmake -S . -B build -DCMAKE_GENERATOR_PLATFORM=Win32 --fresh
+      - name: Build debug
+        run: cmake --build build --config Debug --verbose
+      - name: Build release
+        run: cmake --build build --config Release --verbose
 
       - name: Upload debug binary artifacts
         uses: actions/upload-artifact@v6
@@ -37,8 +38,7 @@ jobs:
           name: Debug Binaries
           path: |
             build/bin/Debug/
-
-      - name: Upload debug binary artifacts
+      - name: Upload release binary artifacts
         uses: actions/upload-artifact@v6
         with:
           name: Release Binaries
