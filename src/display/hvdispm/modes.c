@@ -110,5 +110,4 @@ HvpDispMFillModeInformation(
 
   ModeInfo->VideoMemoryBitmapWidth       = 0;
   ModeInfo->VideoMemoryBitmapHeight      = 0;
-  ModeInfo->DriverSpecificAttributeFlags = 0;
 }
