@@ -28,7 +28,7 @@
 #ifdef HV_NT3_DISPLAY_DRV
 #define DLL_NAME        L"hvdispd3"
 #else
-#define DLL_NAME        L"hvdispd"
+#define DLL_NAME        L"hvdispd4"
 #endif
 
 // Four byte tag (characters in reverse order) used for memory allocations.

@@ -38,7 +38,7 @@ CopyFiles = hvdisp.Miniport, hvdisp.Display
 hvdispm.sys
 
 [hvdisp.Display]
-hvdispd.dll
+hvdispd4.dll
 
 [hvdisp.Services]
 AddService = hvdisp, 0x00000002, hvdisp_Service_Inst, hvdisp_EventLog_Inst
@@ -65,7 +65,7 @@ HKR, , TypesSupported, 0x00010001, 7
 AddReg = hvdisp_SoftwareDeviceSettings
 
 [hvdisp_SoftwareDeviceSettings]
-HKR, , InstalledDisplayDrivers, %REG_MULTI_SZ%, hvdispd
+HKR, , InstalledDisplayDrivers, %REG_MULTI_SZ%, hvdispd4
 HKR, , VgaCompatible, %REG_DWORD%, 0
 
 ;
@@ -76,7 +76,7 @@ HKR, , VgaCompatible, %REG_DWORD%, 0
 
 [SourceDisksFiles]
 hvdispm.sys  = 1
-hvdispd.dll = 1
+hvdispd4.dll = 1
 
 ;
 ; User visible strings
