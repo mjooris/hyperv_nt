@@ -17,6 +17,11 @@ include(hyperv)
 include_directories(${CMAKE_SOURCE_DIR}/src/include)
 
 #
+# Output to common bin directory.
+#
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+#
 # Drivers.
 #
 add_subdirectory(src/vmbus)
