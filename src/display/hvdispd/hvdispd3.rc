@@ -1,6 +1,6 @@
 //
-// hvdispd.rc
-// Hyper-V display driver for Windows NT
+// hvdispd3.rc
+// Hyper-V display driver for Windows NT 3.x
 //
 // Copyright © 2026 John Davis. All rights reserved.
 //
@@ -27,7 +27,7 @@ END
 #define	VER_FILETYPE	            VFT_DRV
 #define VER_FILESUBTYPE             VFT2_DRV_DISPLAY
 #define VER_FILEDESCRIPTION_STR     "Hyper-V Display Driver"
-#define VER_INTERNALNAME_STR        "hvdispd.dll"
-#define VER_ORIGINALFILENAME_STR    "hvdispd.dll"
+#define VER_INTERNALNAME_STR        "hvdispd3.dll"
+#define VER_ORIGINALFILENAME_STR    "hvdispd3.dll"
 
 #include "common.ver"

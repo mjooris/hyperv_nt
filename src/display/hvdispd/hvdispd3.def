@@ -1,0 +1,4 @@
+LIBRARY hvdispd3
+EXPORTS
+  DrvEnableDriver
+  DrvDisableDriver

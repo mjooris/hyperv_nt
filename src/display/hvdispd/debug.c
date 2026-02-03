@@ -5,12 +5,15 @@
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#include "hvdispd.h"
-#include <stdarg.h>
-
 #if DBG
 
-ULONG gDebugLevel = 1;
+#include "hvdispd.h"
+
+#ifdef HV_NT3_DISPLAY_DRV
+#include "crt/stdio.h"
+#endif
+
+ULONG gDebugLevel = 0;
 
 VOID
 HvpDispDrvDbgPrint(
@@ -24,6 +27,9 @@ HvpDispDrvDbgPrint(
   va_start(ap, DebugMessage);
   if (DebugPrintLevel <= gDebugLevel) {
 #ifdef HV_NT3_DISPLAY_DRV
+    char buffer[128];
+    vsprintf(buffer, DebugMessage, ap);
+    OutputDebugStringA(buffer);
 #else
     EngDebugPrint("", DebugMessage, ap);
 #endif

@@ -8,23 +8,29 @@
 #ifndef _HV_DISPLAY_DRV_
 #define _HV_DISPLAY_DRV_
 
-#include "stddef.h"
+#include <stddef.h>
+#include <stdarg.h>
 
 #ifdef HV_NT3_DISPLAY_DRV
-#include "windows.h"
+#include <windows.h>
 #else
-#include "windef.h"
-#include "wingdi.h"
+#include <windef.h>
+#include <wingdi.h>
 #endif
 
-#include "winddi.h"
-#include "devioctl.h"
-#include "ntddvdeo.h"
+#include <winddi.h>
+#include <devioctl.h>
+#include <ntddvdeo.h>
 
 #include "hvdef.h"
 
 // Name of the display driver DLL in Unicode.
+#ifdef HV_NT3_DISPLAY_DRV
+#define DLL_NAME        L"hvdispd3"
+#else
 #define DLL_NAME        L"hvdispd"
+#endif
+
 // Four byte tag (characters in reverse order) used for memory allocations.
 #define ALLOC_TAG       'bfDD'
 
