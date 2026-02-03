@@ -24,16 +24,23 @@ jobs:
           ssh-key: ${{ secrets.NTDDK_REPO_CI }}
           path: sdk-ddk
           fetch-depth: 1
-      
+
       - name: Build drivers
         run: |
           cmake -S . -B build -DCMAKE_GENERATOR_PLATFORM=Win32
-          cmake --build build --verbose
+          cmake --build build --config Debug --verbose
+          cmake --build build --config Release --verbose
 
-      - name: Upload to Artifacts
+      - name: Upload debug binary artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: Artifacts
+          name: Debug Binaries
           path: |
-            build/hvvmbus/Debug/hvvmbus.sys
-            build/hvmouse/Debug/hvmouse.sys
+            build/bin/Debug/
+
+      - name: Upload debug binary artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: Release Binaries
+          path: |
+            build/bin/Release/
