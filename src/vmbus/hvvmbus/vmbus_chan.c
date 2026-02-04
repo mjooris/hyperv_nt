@@ -81,7 +81,7 @@ HvVmbusChannelOpen(
 {
   PHVCHANNEL_DATA             channelData;
   PHVVMBUS_DATA               vmbusData;
-  VMBUS_MESSAGE_OPEN_CHANNEL  openChannelMsg;
+  PVMBUS_MESSAGE_OPEN_CHANNEL openChannelMsg;
   PUCHAR                      ringBuffer;
   ULONG                       ringBufferLength;
   ULONG                       ringBufferGpadlId;
@@ -112,6 +112,15 @@ HvVmbusChannelOpen(
   }
 
   //
+  // Allocate the open channel message.
+  //
+  ntStatus = HvAllocateBuffer(sizeof (*openChannelMsg), &openChannelMsg, NULL);
+  if (!NT_SUCCESS(ntStatus)) {
+    HvChanDebugPrint(channelData, 0, "Failed to allocate open channel message (0x%X)", ntStatus);
+    return ntStatus;
+  }
+
+  //
   // Setup the ring buffers GPADL.
   // TX and RX headers take one page each.
   //
@@ -120,8 +129,11 @@ HvVmbusChannelOpen(
   HvChanDebugPrint(channelData, 1, "Flags: 0x%X", channelData->Flags);
   HvChanDebugPrint(channelData, 1, "TX: 0x%X, RX: 0x%X, total ring: 0x%X", TxRingLength, RxRingLength, ringBufferLength);
 
+  HvChanDebugPrint(channelData, 1, "Creating channel ring GPADL");
   ntStatus = HvVmbusChannelCreateGpadl(ChannelHandle, ringBufferLength, &ringBuffer, &ringBufferGpadlId);
   if (!NT_SUCCESS(ntStatus)) {
+    HvChanDebugPrint(channelData, 0, "Failed to create ring buffer GPADL (0x%X)", ntStatus);
+    HvFreeBuffer(openChannelMsg, NULL);
     return ntStatus;
   }
 
@@ -148,19 +160,23 @@ HvVmbusChannelOpen(
   //
   // Create open channel message and send to Hyper-V.
   //
-  openChannelMsg.Header.MessageType     = VmbusMessageTypeOpenChannel;
-  openChannelMsg.ChannelId              = channelData->ChannelId;
-  openChannelMsg.OpenId                 = channelData->ChannelId;
-  openChannelMsg.RingBufferGpadlId      = ringBufferGpadlId;
-  openChannelMsg.RingBufferRxPageOffset = BYTES_TO_PAGES(TxRingLength + PAGE_SIZE);
-  openChannelMsg.TargetCpuId            = 0;
+  RtlZeroMemory(openChannelMsg, sizeof (*openChannelMsg));
+  openChannelMsg->Header.MessageType     = VmbusMessageTypeOpenChannel;
+  openChannelMsg->ChannelId              = channelData->ChannelId;
+  openChannelMsg->OpenId                 = channelData->ChannelId;
+  openChannelMsg->RingBufferGpadlId      = ringBufferGpadlId;
+  openChannelMsg->RingBufferRxPageOffset = BYTES_TO_PAGES(TxRingLength + PAGE_SIZE);
+  openChannelMsg->TargetCpuId            = 0;
 
   channelData->OpenResponseOpenId = -1;
   channelData->OpenResponseResult = HV_RESULT_FAILURE;
+
+  HvChanDebugPrint(channelData, 1, "Sending open channel %u message Gpadl 0x%X", openChannelMsg->ChannelId, openChannelMsg->RingBufferGpadlId);
   HvResetEvent(&channelData->OpenResponseEvent);
-  ntStatus = HvpVmbusSendMessage(vmbusData, (PVMBUS_MESSAGE) &openChannelMsg);
+  ntStatus = HvpVmbusSendMessage(vmbusData, (PVMBUS_MESSAGE) openChannelMsg);
   if (!NT_SUCCESS(ntStatus)) {
     HvChanDebugPrint(channelData, 0, "Failed to open channel");
+    HvFreeBuffer(openChannelMsg, NULL);
     return ntStatus;
   }
 
@@ -170,11 +186,14 @@ HvVmbusChannelOpen(
   //
   if (!HvWaitEvent(&channelData->OpenResponseEvent, VMBUS_TIMEOUT)) {
     HvChanDebugPrint(channelData, 0, "Timed out waiting for VMBus open channel response");
-    return STATUS_TIMEOUT;
+    HvFreeBuffer(openChannelMsg, NULL);
+    return STATUS_IO_DEVICE_ERROR;
   }
+  HvFreeBuffer(openChannelMsg, NULL);
 
-  HvChanDebugPrint(channelData, 1, "Open result: 0x%X", channelData->OpenResponseResult);
-  if ((channelData->OpenResponseResult != HV_RESULT_OK) || (channelData->OpenResponseOpenId != openChannelMsg.OpenId)) {
+  if ((channelData->OpenResponseResult != HV_RESULT_OK) || (channelData->OpenResponseOpenId != channelData->ChannelId)) {
+    HvChanDebugPrint(channelData, 0, "Failed to open channel; result: 0x%X ID: 0x%X",
+      channelData->OpenResponseResult, channelData->OpenResponseOpenId);
     return STATUS_IO_DEVICE_ERROR;
   }
   channelData->IsOpen = TRUE;
