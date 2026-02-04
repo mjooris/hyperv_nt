@@ -66,7 +66,7 @@ function Copy-HvNtDriver {
 Write-Host "Building Hyper-V driver floppy for '$Target'"
 
 # Cleanup floppy directory.
-Remove-Item -Path $floppyBuildPath -Recurse -Force
+Remove-Item -Path $floppyBuildPath -Recurse -Force | Out-Null
 New-Item -Path $floppyBuildPath -ItemType Directory | Out-Null
 
 # Create the disk tag file.
