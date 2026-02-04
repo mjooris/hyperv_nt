@@ -1,21 +1,16 @@
 //
-// hyperv_hid.h
+// hid_regs.h
 // Hyper-V HID definitions
 //
 // Copyright © 2026 John Davis. All rights reserved.
 //
 
-#ifndef _HV_HYPERV_HID_
-#define _HV_HYPERV_HID_
+#ifndef _HV_HID_REGS_
+#define _HV_HID_REGS_
 
 #include "vmbus.h"
 
 #pragma pack(push, 1)
-
-//
-// Mouse protcol version 2.0 used in Server 2008 and newer.
-//
-#define HV_HID_VERSION_V2_0       { 0, 2 }
 
 //
 // HID descriptor.
@@ -29,65 +24,6 @@ typedef struct {
   UCHAR   HidDescriptorType;
   USHORT  HidDescriptorLength;
 } HID_DESCRIPTOR, *PHID_DESCRIPTOR;
-
-#define HID_DESCRIPTOR_TYPE_HID       0x21
-#define HID_DESCRIPTOR_TYPE_REPORT    0x22
-
-typedef struct {
-  UCHAR   Size : 2;
-#define HID_SHORT_ITEM_SIZE0    0
-#define HID_SHORT_ITEM_SIZE1    1
-#define HID_SHORT_ITEM_SIZE2    2
-#define HID_SHORT_ITEM_SIZE4    3
-  UCHAR   Type : 2;
-#define HID_SHORT_ITEM_TYPE_MAIN    0
-#define HID_SHORT_ITEM_TYPE_GLOBAL  1
-#define HID_SHORT_ITEM_TYPE_LOCAL   2
-#define HID_SHORT_ITEM_TYPE_RSVD    3
-  UCHAR   Tag : 4;
-#define HID_SHORT_ITEM_TAG_MAIN_INPUT             8
-#define HID_SHORT_ITEM_TAG_MAIN_OUTPUT            9
-#define HID_SHORT_ITEM_TAG_MAIN_COLLECTION        10
-#define HID_SHORT_ITEM_TAG_MAIN_FEATURE           11
-#define HID_SHORT_ITEM_TAG_MAIN_END_COLLECTION    12
-
-#define HID_SHORT_ITEM_TAG_GLOBAL_USAGE_PAGE      0
-#define HID_SHORT_ITEM_TAG_GLOBAL_LOGICAL_MIN     1
-#define HID_SHORT_ITEM_TAG_GLOBAL_LOGICAL_MAX     2
-#define HID_SHORT_ITEM_TAG_GLOBAL_PHYSICAL_MIN    3
-#define HID_SHORT_ITEM_TAG_GLOBAL_PHYSICAL_MAX    4
-#define HID_SHORT_ITEM_TAG_GLOBAL_UNIT_EXPONENT   5
-#define HID_SHORT_ITEM_TAG_GLOBAL_UNIT            6
-#define HID_SHORT_ITEM_TAG_GLOBAL_REPORT_SIZE     7
-#define HID_SHORT_ITEM_TAG_GLOBAL_REPORT_ID       8
-#define HID_SHORT_ITEM_TAG_GLOBAL_REPORT_COUNT    9
-#define HID_SHORT_ITEM_TAG_GLOBAL_PUSH            10
-#define HID_SHORT_ITEM_TAG_GLOBAL_POP             11
-
-#define HID_SHORT_ITEM_TAG_LOCAL_USAGE            0
-#define HID_SHORT_ITEM_TAG_LOCAL_USAGE_MIN        1
-#define HID_SHORT_ITEM_TAG_LOCAL_USAGE_MAX        2
-#define HID_SHORT_ITEM_TAG_LOCAL_DESG_INDEX       3
-#define HID_SHORT_ITEM_TAG_LOCAL_DESG_MIN         4
-#define HID_SHORT_ITEM_TAG_LOCAL_DESG_MAX         5
-#define HID_SHORT_ITEM_TAG_LOCAL_STRING_INDEX     7
-#define HID_SHORT_ITEM_TAG_LOCAL_STRING_MIN       8
-#define HID_SHORT_ITEM_TAG_LOCAL_STRING_MAX       9
-#define HID_SHORT_ITEM_TAG_LOCAL_DELIMITER        10
-  UCHAR   Data[];
-} HID_SHORT_ITEM, *PHID_SHORT_ITEM;
-
-typedef struct {
-  UCHAR Reserved;
-
-  UCHAR DataSize;
-  UCHAR Tag;
-  UCHAR Data[];
-} HID_LONG_ITEM, *PHID_LONG_ITEM;
-
-#define HID_BUTTON_LEFT     BIT0
-#define HID_BUTTON_RIGHT    BIT1
-#define HID_BUTTON_MIDDLE   BIT2
 
 //
 // HID absolute input report.
@@ -138,10 +74,15 @@ typedef struct {
 //
 // HID version.
 //
-typedef struct {
-  USHORT  Minor;
-  USHORT  Major;
-} HV_HID_VERSION;
+typedef ULONG HV_HID_VERSION, *PHV_HID_VERSION;
+#define MAKE_HID_VERSION(major, minor)    ((((major) << 16) & 0xFFFF0000) | ((minor) & 0x0000FFFF))
+#define GET_HID_VERSION_MAJOR(version)    (((version) >> 16) & 0xFFFF)
+#define GET_HID_VERSION_MINOR(version)    ((version) & 0xFFFF)
+
+//
+// Mouse protocol version 2.0 used in Server 2008 and newer.
+//
+#define HV_HID_VERSION_V2_0       MAKE_HID_VERSION(2, 0)
 
 //
 // HID messages.

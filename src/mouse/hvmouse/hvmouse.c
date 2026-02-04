@@ -173,8 +173,6 @@ HvpMouseConnect(
   HV_HID_PIPE_OUT_MESSAGE pipeMessage;
   NTSTATUS                ntStatus;
 
-  HV_HID_VERSION mouseVersion = HV_HID_VERSION_V2_0;
-
   //
   // Open the channel.
   //
@@ -194,7 +192,7 @@ HvpMouseConnect(
   pipeMessage.PipeHeader.Length       = sizeof (pipeMessage.ProtocolRequest);
   pipeMessage.Header.Type             = HvHidMessageTypeProtocolRequest;
   pipeMessage.Header.Length           = pipeMessage.PipeHeader.Length - sizeof (pipeMessage.Header);
-  pipeMessage.ProtocolRequest.Version = mouseVersion;
+  pipeMessage.ProtocolRequest.Version = HV_HID_VERSION_V2_0;
 
   //
   // Initial device info will be received unsolicated after the protocol response comes back.
@@ -224,8 +222,8 @@ HvpMouseConnect(
   }
 
   HvDebugPrint(1, "Got HID protocol version %u.%u response status: 0x%X",
-    MouseData->ProtocolResponse.Version.Major,
-    MouseData->ProtocolResponse.Version.Minor,
+    GET_HID_VERSION_MAJOR(MouseData->ProtocolResponse.Version),
+    GET_HID_VERSION_MINOR(MouseData->ProtocolResponse.Version),
     MouseData->ProtocolResponse.Status
   );
   if (MouseData->ProtocolResponse.Status == 0) {

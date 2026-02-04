@@ -13,7 +13,7 @@
 
 #include "hvdrv.h"
 #include "vmbus.h"
-#include "hyperv_hid.h"
+#include "hid_regs.h"
 
 //
 // Debug print function.
