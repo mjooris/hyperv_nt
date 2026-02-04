@@ -383,7 +383,7 @@ HvpNetSetupBuffers(
 
   if (!HvWaitEvent(&NetAdapterData->CompletionInitMsgEvent, HV_NETWORK_TIMEOUT)) {
     HvNetDebugPrint(NetAdapterData, 0, "Timed out waiting for RX buffer acknowledgment");
-    return STATUS_TIMEOUT;
+    return STATUS_IO_DEVICE_ERROR;
   }
 
   networkCompMsg = &NetAdapterData->CompletionInitMsg;
@@ -435,7 +435,7 @@ HvpNetSetupBuffers(
 
   if (!HvWaitEvent(&NetAdapterData->CompletionInitMsgEvent, HV_NETWORK_TIMEOUT)) {
     HvNetDebugPrint(NetAdapterData, 0, "Timed out waiting for TX buffer acknowledgment");
-    return STATUS_TIMEOUT;
+    return STATUS_IO_DEVICE_ERROR;
   }
 
   if (networkCompMsg->Type != HyperVNetMsgTypeV1SendTxBufferComplete) {
