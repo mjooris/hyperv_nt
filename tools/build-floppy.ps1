@@ -68,7 +68,9 @@ function Copy-HvNtDriver {
 Write-Host "Building Hyper-V driver floppy for '$Target'"
 
 # Cleanup floppy directory.
-Remove-Item -Path $floppyBuildPath -Recurse -Force | Out-Null
+if (Test-Path -Path $floppyBuildPath) {
+  Remove-Item -Path $floppyBuildPath -Recurse -Force | Out-Null
+}
 New-Item -Path $floppyBuildPath -ItemType Directory | Out-Null
 
 # Create the disk tag file.
@@ -89,4 +91,4 @@ Copy-HvNtDriver -DeviceType "mouse" -DriverName "hvmouse" -InfName "hvmouse"
 Copy-HvNtDriver -DeviceType "network" -DriverName "hvnet" -DllNames "hvnetdlg"
 
 # Build the completed floppy image.
-& ".\bfi.exe" "-v" "-t=144" "-l=HYPERVNT" "-f=$OutputFile" "$floppyBuildPath"
+& "$PSScriptRoot\bfi.exe" "-v" "-t=144" "-l=HYPERVNT" "-f=$OutputFile" "$floppyBuildPath"
