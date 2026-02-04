@@ -4,17 +4,19 @@
 
   Args:
   Target: Debug or Release
+  ProjectDir: Main project directory
   OutputFile: Location of output floppy vfd image.
 #>
 param(
   [string]$Target = "Release",
+  [string]$ProjectDir = ".",
   [string]$OutputFile
 )
 
-$binPath          = "..\build\bin\" + $Target
-$floppyBuildPath  = "..\build\floppy"
-$sourcePath       = "..\src"
-$txtSetupPath     = $sourcePath + "\txtsetup.oem"
+$binPath          = "$ProjectDir\build\bin\$Target"
+$floppyBuildPath  = "$ProjectDir\build\floppy"
+$sourcePath       = "$ProjectDir\src"
+$txtSetupPath     = "$sourcePath\txtsetup.oem"
 
 function Copy-HvNtDriver {
   [CmdletBinding()]
@@ -25,18 +27,18 @@ function Copy-HvNtDriver {
     [array]$DllNames = $null
   )
 
-  $sysFileName        = $DriverName + ".sys"
-  $infFileName        = $InfName + ".inf"
+  $sysFileName        = "$DriverName.sys"
+  $infFileName        = "$InfName.inf"
   
-  $deviceSourcePath   = $sourcePath + "\" + $DeviceType
-  $deviceFloppyPath   = $floppyBuildPath + "\" + $DeviceType
+  $deviceSourcePath   = "$sourcePath\$DeviceType"
+  $deviceFloppyPath   = "$floppyBuildPath\$DeviceType"
 
-  $sysBinPath         = $binPath + "\" + $sysFileName
-  $sysFloppyPath      = $deviceFloppyPath + "\" + $sysFileName
-  $infSourcePath      = $deviceSourcePath + "\" + $infFileName
-  $infFloppyPath      = $deviceFloppyPath + "\" + $infFileName
-  $oemInfSourcePath   = $deviceSourcePath + "\oemsetup.inf"
-  $oemInfFloppyPath   = $deviceFloppyPath + "\oemsetup.inf"
+  $sysBinPath         = "$binPath\$sysFileName"
+  $sysFloppyPath      = "$deviceFloppyPath\$sysFileName"
+  $infSourcePath      = "$deviceSourcePath\$infFileName"
+  $infFloppyPath      = "$deviceFloppyPath\$infFileName"
+  $oemInfSourcePath   = "$deviceSourcePath\oemsetup.inf"
+  $oemInfFloppyPath   = "$deviceFloppyPath\oemsetup.inf"
 
   # Create device folder if it does not exist.
   if (-Not (Test-Path -Path $deviceFloppyPath)) {
@@ -54,9 +56,9 @@ function Copy-HvNtDriver {
 
   # Copy any DLLs.
   foreach ($dllName in $DllNames) {
-    $dllFileName    = $dllName + ".dll"
-    $dllBinPath     = $binPath + "\" + $dllFileName
-    $dllFloppyPath  = $deviceFloppyPath + "\" + $dllFileName
+    $dllFileName    = "$dllName.dll"
+    $dllBinPath     = "$binPath\$dllFileName"
+    $dllFloppyPath  = "$deviceFloppyPath\$dllFileName"
 
     Write-Host "Copying $DeviceType dll: $dllFileName..."
     Copy-Item -Path $dllBinPath -Destination $dllFloppyPath -Force
@@ -73,7 +75,7 @@ New-Item -Path $floppyBuildPath -ItemType Directory | Out-Null
 New-Item -Path $floppyBuildPath -Name "hvdisk" -ItemType File -Value "fdsjk" | Out-Null
 
 # Copy the txtsetup.oem file.
-Copy-Item -Path $txtSetupPath -Destination ($floppyBuildPath + "\txtsetup.oem") -Force
+Copy-Item -Path $txtSetupPath -Destination "$floppyBuildPath\txtsetup.oem" -Force
 
 # Copy all drivers.
 
