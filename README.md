@@ -3,7 +3,7 @@ Hyper-V Guest Integration Drivers for Windows NT
 
 <img alt="Windows NT on Hyper-V" src="docs/nt4srv.png" width=500>
 
-[![Build Status](https://github.com/Goldfish64/hyperv_nt/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/Goldfish64/hyperv_nt/actions)
+[![Build Status](https://github.com/Goldfish64/hyperv_nt/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/Goldfish64/hyperv_nt/actions)
 
 Hyper-V integration services for Windows NT 3.5x and Windows NT 4.0, for any edition/service packs. This project is still experimental and instability should be expected. Only a subset of devices are currently supported, indicated below.
 
