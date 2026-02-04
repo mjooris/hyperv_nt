@@ -518,7 +518,7 @@ finish_InstallOption = +
   ProText2     = "To:"
 
 [StringsENG]
-  String1 = "Hyper-V Display"
+  String1 = "Hyper-V Virtual Display"
   String2 = "Please enter the full path to the Hyper-V "+
             "driver files.  Then choose Continue."
 

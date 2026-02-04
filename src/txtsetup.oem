@@ -1,0 +1,28 @@
+#
+# txtsetup.oem for Hyper-V drivers on Windows NT
+# Copyright (c) 2026 John Davis. All rights reserved.
+#
+[Disks]
+vmbusd = "Hyper-V Driver Disk", \hvdisk, \vmbus
+moused = "Hyper-V Driver Disk", \hvdisk, \mouse
+
+[Defaults]
+mouse = hvmouse
+scsi  = hvvmbus
+
+[scsi]
+hvvmbus = "Hyper-V VMBus Controller"
+
+[Files.scsi.hvvmbus]
+driver  = vmbusd, hvvmbus.sys, hvvmbus
+inf     = vmbusd, oemsetup.inf
+
+[Config.scsi.hvvmbus]
+value = "", Group, REG_SZ, "SCSI miniport"
+
+[mouse]
+hvmouse = "Hyper-V Virtual Mouse"
+
+[Files.mouse.hvmouse]
+port    = moused, hvmouse.sys, hvmouse
+inf     = moused, oemsetup.inf

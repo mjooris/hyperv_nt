@@ -32,6 +32,13 @@ jobs:
       - name: Build release
         run: cmake --build build --config Release --verbose
 
+      - name: Build debug floppy image
+        shell: pwsh
+        run: ./tools/build-floppy.ps1 -Target Debug -OutputFile ./build/hypervnt-debug.vfd
+      - name: Build release floppy image
+        shell: pwsh
+        run: ./tools/build-floppy.ps1 -Target Release -OutputFile ./build/hypervnt-release.vfd
+
       - name: Upload debug binary artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -44,3 +51,16 @@ jobs:
           name: Release Binaries
           path: |
             build/bin/Release/
+
+      - name: Upload debug floppy artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: Debug Driver Floppy
+          path: |
+            build/hypervnt-debug.vfd
+      - name: Upload release floppy artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: Release Driver Floppy
+          path: |
+            build/hypervnt-release.vfd
