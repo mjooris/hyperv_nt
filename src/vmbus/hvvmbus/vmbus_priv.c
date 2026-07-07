@@ -13,6 +13,8 @@ VOID HalDisplayString(PSZ text);
 int sprintf(char *buffer, const char *format, ...);
 
 static const VMBUS_VERSION mVmbusVersions[] = {
+  VMBUS_VERSION_WIN81_WS2012R2,
+  VMBUS_VERSION_WIN8_WS2012,
   VMBUS_VERSION_WS2008R2,
   VMBUS_VERSION_WS2008
 };
